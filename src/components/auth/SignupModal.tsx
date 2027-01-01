@@ -31,7 +31,7 @@ export function SignupModal() {
     background: "var(--surface, rgba(212,180,74,0.04))",
     border: "1px solid var(--border-medium, rgba(212,180,74,0.15))",
     borderRadius: "8px", color: "var(--text)", fontSize: "14px",
-    outline: "none", fontFamily: "'EB Garamond', serif",
+    outline: "none", fontFamily: "var(--font-ui)",
   };
 
   return (
@@ -53,10 +53,10 @@ export function SignupModal() {
           padding: "32px",
         }}
       >
-        <h2 style={{ fontFamily: "'EB Garamond', serif", fontSize: "24px", color: "var(--accent, #D4B44A)", marginBottom: "4px" }}>
+        <h2 style={{ fontFamily: "var(--font-ui)", fontSize: "24px", color: "var(--accent, #D4B44A)", marginBottom: "4px" }}>
           Create Account
         </h2>
-        <p style={{ fontSize: "13px", color: "var(--text-muted, #8A7D5E)", marginBottom: "24px" }}>
+        <p style={{ fontSize: "14px", color: "var(--text-muted, #8A7D5E)", marginBottom: "24px" }}>
           Join The Quran Guide to track your reading journey
         </p>
 
@@ -75,7 +75,7 @@ export function SignupModal() {
           </div>
 
           {error && (
-            <p style={{ color: "#e55", fontSize: "12px", marginBottom: "12px" }}>{error}</p>
+            <p style={{ color: "#e55", fontSize: "14px", marginBottom: "12px" }}>{error}</p>
           )}
 
           <button
@@ -83,9 +83,9 @@ export function SignupModal() {
             style={{
               width: "100%", padding: "10px",
               background: "linear-gradient(135deg, #D4B44A, #B89830)",
-              color: "#1A1610", fontWeight: 600, borderRadius: "8px",
+              color: "#1A1610", fontWeight: 500, borderRadius: "8px",
               border: "none", cursor: "pointer", fontSize: "14px",
-              fontFamily: "'EB Garamond', serif",
+              fontFamily: "var(--font-ui)",
               opacity: loading ? 0.7 : 1,
             }}
           >
@@ -93,11 +93,11 @@ export function SignupModal() {
           </button>
         </form>
 
-        <p style={{ textAlign: "center", marginTop: "16px", fontSize: "12px", color: "var(--text-muted)" }}>
+        <p style={{ textAlign: "center", marginTop: "16px", fontSize: "14px", color: "var(--text-muted)" }}>
           Already have an account?{" "}
           <button
             onClick={() => { setShowSignupModal(false); setShowLoginModal(true); }}
-            style={{ color: "var(--accent)", background: "none", border: "none", cursor: "pointer", fontFamily: "'EB Garamond', serif" }}
+            style={{ color: "var(--accent)", background: "none", border: "none", cursor: "pointer", fontFamily: "var(--font-ui)" }}
           >
             Sign in
           </button>

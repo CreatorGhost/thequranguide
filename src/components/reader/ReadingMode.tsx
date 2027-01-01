@@ -60,7 +60,7 @@ export function ReadingMode({
 
                 if (verse && verse.words) {
                   return (
-                    <span key={ayah.number} className={isAyahPlaying ? "vd-ayah-playing" : ""}>
+                    <span key={ayah.number} id={`ayah-${ayah.surah.number}-${ayah.numberInSurah}`} className={isAyahPlaying ? "vd-ayah-playing" : ""}>
                       {verse.words.map((word) => {
                         if (word.char_type_name === "end") {
                           return (
@@ -95,7 +95,7 @@ export function ReadingMode({
                 }
 
                 return (
-                  <span key={ayah.number} className={isAyahPlaying ? "vd-ayah-playing" : ""}>
+                  <span key={ayah.number} id={`ayah-${ayah.surah.number}-${ayah.numberInSurah}`} className={isAyahPlaying ? "vd-ayah-playing" : ""}>
                     {ayah.text}{" "}
                     <AyahNumber
                       numberInSurah={ayah.numberInSurah}

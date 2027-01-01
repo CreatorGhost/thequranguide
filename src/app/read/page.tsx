@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import type { ViewMode } from "@/types/quran";
+import { useEffect, useRef, useState, useCallback, type CSSProperties } from "react";
+import type { AyahPlayData, ViewMode } from "@/types/quran";
+import { loadKhatmah, togglePage } from "@/lib/khatmah";
+import { pageOf } from "@/lib/quran-text";
 import { toArabicNum, TOTAL_PAGES } from "@/lib/utils";
 import { useQuranPage } from "@/hooks/useQuranPage";
 import { useAudio } from "@/hooks/useAudio";
-import { useTheme } from "@/components/ui/ThemeProvider";
+import { ThemeButton } from "@/components/ui/ThemeButton";
 import { ReadingMode } from "@/components/reader/ReadingMode";
 import { TranslationMode } from "@/components/reader/TranslationMode";
 import { WordByWordMode } from "@/components/reader/WordByWordMode";
@@ -35,43 +37,80 @@ const NAV_LINKS = [
   { label: "Search", href: "/search" },
 ];
 
+const MIN_SCALE = 0.8;
+const MAX_SCALE = 1.6;
+
 export default function ReadPage() {
   const [pageNum, setPageNum] = useState(1);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
-  // Restore last page: ?page= query param takes priority, then localStorage
+  // Where to scroll once its page is showing
+  const [target, setTarget] = useState<{ surah: number; ayah: number } | null>(null);
+
+  const goTo = (p: number) => { if (p >= 1 && p <= TOTAL_PAGES) setPageNum(p); };
+  const navigate = async (to: { page?: number; surah?: number; ayah?: number }) => {
+    if (to.page) return goTo(to.page);
+    if (!to.surah) return;
+    const ayah = to.ayah || 1;
+    const found = ayah === 1 ? SURAHS[to.surah - 1]?.startPage : await pageOf(to.surah, ayah);
+    if (!found) return;
+    setPageNum(found);
+    setTarget({ surah: to.surah, ayah });
+    window.history.replaceState(null, "", `/read?surah=${to.surah}${ayah > 1 ? `&ayah=${ayah}` : ""}`);
+  };
+
+  // Opening place: ?surah=36, ?surah=2&ayah=255 or ?page=440, otherwise the last page read
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const p = params.get("page");
-      if (p) {
-        const num = parseInt(p);
-        if (!isNaN(num) && num >= 1 && num <= TOTAL_PAGES) {
-          setPageNum(num);
-          return;
-        }
-      }
-      const saved = localStorage.getItem("tqg-last-page");
-      if (saved) {
-        const num = parseInt(saved);
-        if (!isNaN(num) && num >= 1 && num <= TOTAL_PAGES) {
-          setPageNum(num);
-        }
-      }
-    }
+    const params = new URLSearchParams(window.location.search);
+    const num = (key: string) => Number(params.get(key)) || 0;
+    if (num("surah")) navigate({ surah: num("surah"), ayah: num("ayah") });
+    else goTo(num("page") || Number(localStorage.getItem("tqg-last-page")));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Save current page to localStorage whenever it changes
+  // A new page starts at its top, and a refresh or a shared link opens the same page
+  const shownPage = useRef(1);
   useEffect(() => {
+    if (pageNum === shownPage.current) return;
+    shownPage.current = pageNum;
     localStorage.setItem("tqg-last-page", String(pageNum));
+    setPageRead(loadKhatmah().pagesRead.includes(pageNum));
+    if (target) return; // going to a surah or ayah: the effect below scrolls there
+    window.scrollTo({ top: 0, behavior: "instant" });
+    window.history.replaceState(null, "", `/read?page=${pageNum}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageNum]);
+
+  const [pageRead, setPageRead] = useState(false);
+  useEffect(() => setPageRead(loadKhatmah().pagesRead.includes(shownPage.current)), []);
+  const [pageDraft, setPageDraft] = useState<string | null>(null); // what is being typed in the page box
+  const commitPage = () => {
+    if (pageDraft) goTo(Math.min(TOTAL_PAGES, Math.max(1, Number(pageDraft) || pageNum)));
+    setPageDraft(null);
+  };
+
   const [mode, setMode] = useState<ViewMode>("reading");
+  useEffect(() => {
+    const saved = localStorage.getItem("tqg-view-mode");
+    if (saved === "translation" || saved === "word-by-word") setMode(saved);
+  }, []);
   const [showTransliteration, setShowTransliteration] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [translationLang, setTranslationLang] = useState("en.sahih");
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
-  const { theme, cycleTheme } = useTheme();
+  const [textScale, setTextScale] = useState(1);
+
+  useEffect(() => {
+    const saved = Number(localStorage.getItem("tqg-text-scale"));
+    if (saved >= MIN_SCALE && saved <= MAX_SCALE) setTextScale(saved);
+  }, []);
+
+  const changeTextScale = (step: number) => {
+    const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round((textScale + step) * 10) / 10));
+    setTextScale(next);
+    localStorage.setItem("tqg-text-scale", String(next));
+  };
 
   // Load saved translation language from localStorage
   useEffect(() => {
@@ -107,8 +146,9 @@ export default function ReadPage() {
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (searchOpen || sidebarOpen) return;
-      if (e.key === "ArrowRight" && pageNum < TOTAL_PAGES) setPageNum((p) => p + 1);
-      if (e.key === "ArrowLeft" && pageNum > 1) setPageNum((p) => p - 1);
+      const typing = e.target instanceof HTMLInputElement;
+      if (!typing && e.key === "ArrowRight" && pageNum < TOTAL_PAGES) setPageNum((p) => p + 1);
+      if (!typing && e.key === "ArrowLeft" && pageNum > 1) setPageNum((p) => p - 1);
       if (e.key === "Escape") audio.stopAudio();
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
@@ -125,27 +165,41 @@ export default function ReadPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const goTo = (p: number) => { if (p >= 1 && p <= TOTAL_PAGES) setPageNum(p); };
-  const navigate = (p: number) => { goTo(p); };
+  // Recitation carries on to the next page
+  const carryOn = useRef(false);
+  const recite = (from: number, list: AyahPlayData[]) =>
+    audio.playAyahSequence(from, list, () => {
+      if (pageNum >= TOTAL_PAGES) return;
+      carryOn.current = true;
+      goTo(pageNum + 1);
+    });
+  useEffect(() => {
+    if (!carryOn.current || page.loading || page.ayahs[0]?.page !== pageNum) return;
+    carryOn.current = false;
+    recite(0, page.pageAyahPlayData);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page.loading, page.ayahs, pageNum]);
+
+  const playing = page.ayahs.find((a) => a.number === audio.playingAyah);
+
+  // Many surahs start partway down a page, so bring the surah or ayah itself into view
+  useEffect(() => {
+    if (!target || page.loading || !page.ayahs.some((a) => a.surah.number === target.surah && a.numberInSurah === target.ayah)) return;
+    const el = document.getElementById(target.ayah === 1 ? `surah-${target.surah}` : `ayah-${target.surah}-${target.ayah}`);
+    el?.scrollIntoView({ block: "start" });
+    if (target.ayah > 1) el?.animate([{ backgroundColor: "var(--surface-hover)" }, { backgroundColor: "transparent" }], { duration: 2500 });
+    setTarget(null);
+  }, [target, page.loading, page.ayahs]);
 
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Amiri+Quran&family=Amiri:wght@400;700&display=swap');
 
-        @font-face {
-          font-family: 'PDMS Saleem QuranFont';
-          src: url('/fonts/pdms-saleem-quranfont.woff') format('woff'),
-               url('/fonts/pdms-saleem-quranfont.ttf') format('truetype');
-          font-weight: normal;
-          font-style: normal;
-          font-display: swap;
-        }
 
         .vd {
-          background: var(--bg, #1A1610);
-          color: var(--text, #F0DFA0);
-          font-family: 'EB Garamond', Georgia, serif;
+          background: var(--bg);
+          color: var(--text);
+          font-family: var(--font-ui);
           min-height: 100vh;
           -webkit-font-smoothing: antialiased;
         }
@@ -154,19 +208,13 @@ export default function ReadPage() {
           position: fixed; top: 40%; left: 50%;
           transform: translate(-50%, -50%);
           width: 1000px; height: 800px; border-radius: 50%;
-          background: radial-gradient(ellipse, var(--glow, rgba(212,180,74,0.04)) 0%, transparent 60%);
+          background: radial-gradient(ellipse, var(--glow) 0%, transparent 60%);
           pointer-events: none; z-index: 0;
         }
 
-        .vd::after {
-          content: ''; position: fixed; inset: 0;
-          opacity: 0.015; pointer-events: none; z-index: 9999; display: var(--noise-display, block);
-          background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-          background-repeat: repeat; background-size: 256px;
-        }
 
         .vd-nav {
-          background: var(--nav-bg, rgba(26,22,16,0.95));
+          background: var(--nav-bg);
           backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
           border-bottom: 1px solid var(--border);
         }
@@ -184,21 +232,30 @@ export default function ReadPage() {
           max-width: 72rem; margin: 0 auto;
           border-top: 1px solid var(--border);
         }
+        .vd [id^="surah-"], .vd [id^="ayah-"] { scroll-margin-top: 150px; }
+        .vd-main { max-width: 100%; margin: 0 auto; padding-top: 88px; }
+        /* Phones: page + juz + language on one line, reading modes on the next */
+        @media (max-width: 767px) {
+          .vd-nav-row2 { flex-wrap: wrap; height: 84px; align-content: space-evenly; }
+          .vd-nav-row2 > :nth-child(2) { order: 3; width: 100%; justify-content: center; }
+          .vd-page-stepper button { padding: 10px 12px; }
+          .vd-main { padding-top: 133px; }
+        }
         .vd-surah-indicator {
           background: none; border: none; cursor: pointer;
-          font-family: 'EB Garamond', serif; font-size: 16px;
-          color: var(--accent); letter-spacing: 0.03em;
+          font-family: var(--font-ui); font-size: 16px;
+          color: var(--accent);
           transition: opacity 0.15s; padding: 4px 12px;
         }
         .vd-surah-indicator:hover { opacity: 0.75; }
         .vd-page-stepper {
           display: flex; align-items: center; gap: 6px;
-          font-family: 'EB Garamond', serif; font-size: 14px;
+          font-family: var(--font-ui); font-size: 16px;
           color: var(--text-muted);
         }
         .vd-page-stepper button {
           background: none; border: none; cursor: pointer;
-          color: var(--text-muted); font-size: 13px; padding: 4px 6px;
+          color: var(--text-muted); font-size: 14px; padding: 4px 6px;
           transition: color 0.15s; display: flex; align-items: center;
           border-radius: 4px;
         }
@@ -209,7 +266,7 @@ export default function ReadPage() {
           background: var(--page-input-bg);
           border: 1px solid var(--page-input-border);
           color: var(--text);
-          font-family: 'EB Garamond', serif;
+          font-family: var(--font-ui);
           font-size: 16px; width: 56px; text-align: center;
           padding: 4px 0; border-radius: 6px; outline: none;
           transition: border-color 0.2s;
@@ -217,7 +274,7 @@ export default function ReadPage() {
         .vd-page-input:focus { border-color: var(--border-strong); }
 
         .vd-badge {
-          font-size: 14px; color: var(--text-muted);
+          font-size: 16px; color: var(--text-muted);
           background: var(--surface);
           border: 1px solid var(--border);
           padding: 2px 10px; border-radius: 20px;
@@ -231,15 +288,15 @@ export default function ReadPage() {
         }
         .vd-mode-btn {
           padding: 6px 14px; border-radius: 8px;
-          font-size: 15px; color: var(--text-muted);
+          font-size: 16px; color: var(--text-muted);
           cursor: pointer; transition: all 0.2s;
           border: none; background: none;
-          font-family: 'EB Garamond', serif;
-          white-space: nowrap; letter-spacing: 0.02em;
+          font-family: var(--font-ui);
+          white-space: nowrap;
         }
         .vd-mode-btn:hover { color: var(--text); }
         .vd-mode-btn.active { color: var(--accent); background: var(--mode-active-bg); }
-        @media (max-width: 639px) { .vd-mode-btn { padding: 4px 9px; font-size: 13px; } }
+        @media (max-width: 639px) { .vd-mode-btn { padding: 4px 9px; font-size: 14px; } }
 
         .vd-mushaf {
           background: var(--page-bg);
@@ -258,13 +315,13 @@ export default function ReadPage() {
         }
         @media (min-width: 768px) { .vd-page-header { padding: 24px 72px 18px; } }
         .vd-page-header-text {
-          font-family: 'PDMS Saleem QuranFont', 'Amiri', serif;
+          font-family: var(--font-quran);
           font-size: 16px; color: var(--header-text); direction: rtl;
-          letter-spacing: 0.03em;
+          word-spacing: 0.25em;
         }
-        .vd-page-header-num { font-family: 'Amiri', serif; font-size: 16px; color: var(--header-num); }
+        .vd-page-header-num { font-family: var(--font-quran); font-size: 16px; color: var(--header-num); }
 
-        .vd-content { flex: 1; padding: 24px 20px 20px; }
+        .vd-content { flex: 1; padding: 24px 20px 20px; width: 100%; max-width: 70rem; margin: 0 auto; }
         @media (min-width: 640px) { .vd-content { padding: 28px 32px 24px; } }
         @media (min-width: 768px) { .vd-content { padding: 32px 48px 28px; } }
         @media (min-width: 1024px) { .vd-content { padding: 32px 64px 28px; } }
@@ -275,53 +332,49 @@ export default function ReadPage() {
           text-align: center;
         }
         .vd-surah-banner-name {
-          font-family: 'PDMS Saleem QuranFont', 'Amiri', serif;
+          font-family: var(--font-quran);
           font-size: 42px; color: var(--accent); direction: rtl;
-          line-height: 1.4; letter-spacing: 0.02em;
+          line-height: 1.4; word-spacing: 0.25em;
         }
         @media (max-width: 639px) { .vd-surah-banner-name { font-size: 34px; } }
         .vd-surah-banner-info { text-align: left; direction: ltr; }
         .vd-surah-banner-en {
-          font-family: 'EB Garamond', serif; font-size: 18px;
-          color: var(--text-bright, #F5E8B0); font-weight: 600;
-          letter-spacing: 0.02em; line-height: 1.4;
+          font-family: var(--font-heading); font-size: 18px;
+          color: var(--text-bright); font-weight: 500; line-height: 1.4;
         }
         .vd-surah-banner-trans {
-          font-family: 'EB Garamond', serif; font-size: 14px;
-          color: var(--text-muted); font-style: italic;
-          letter-spacing: 0.02em; margin-top: 2px;
+          font-family: var(--font-ui); font-size: 16px;
+          color: var(--text-muted); font-style: italic; margin-top: 2px;
         }
         .vd-surah-banner-meta {
-          font-size: 12px; color: var(--text-muted);
-          letter-spacing: 0.06em; margin-top: 4px;
+          font-size: 14px; color: var(--text-muted); margin-top: 4px;
         }
 
         .vd-bismillah {
-          font-family: 'PDMS Saleem QuranFont', 'Amiri', serif;
-          font-size: 34px; color: var(--accent, #D4B44A); text-align: center;
+          font-family: var(--font-quran);
+          font-size: 34px; color: var(--accent); text-align: center;
           direction: rtl; line-height: 2.0; margin-bottom: 18px;
-          margin-top: 8px; letter-spacing: 0.02em;
+          margin-top: 8px;
         }
         @media (min-width: 640px) { .vd-bismillah { font-size: 40px; margin-bottom: 22px; } }
 
         .vd-bismillah-en {
-          font-family: 'EB Garamond', serif;
-          font-size: 14px;
+          font-family: var(--font-heading);
+          font-size: 16px;
           color: var(--text-muted);
           text-align: center;
           margin-top: -10px;
           margin-bottom: 20px;
-          letter-spacing: 0.02em;
         }
 
         .vd-quran {
-          font-family: 'PDMS Saleem QuranFont', 'Amiri Quran', 'Amiri', serif;
-          font-size: 30px; line-height: 2.1; direction: rtl;
-          text-align: justify; color: var(--text-bright, #F5E8B0);
-          word-spacing: 6px; letter-spacing: 0.02em;
+          font-family: var(--font-quran);
+          font-size: calc(30px * var(--q-scale)); line-height: 2.1; direction: rtl;
+          text-align: justify; color: var(--text-bright);
+          word-spacing: 6px;
         }
-        @media (min-width: 640px) { .vd-quran { font-size: 34px; line-height: 2.0; word-spacing: 8px; } }
-        @media (min-width: 768px) { .vd-quran { font-size: 38px; line-height: 2.0; word-spacing: 10px; } }
+        @media (min-width: 640px) { .vd-quran { font-size: calc(34px * var(--q-scale)); line-height: 2.0; word-spacing: 8px; } }
+        @media (min-width: 768px) { .vd-quran { font-size: calc(38px * var(--q-scale)); line-height: 2.0; word-spacing: 10px; } }
 
         .vd-ayah-playing {
           background: linear-gradient(90deg, transparent 0%, var(--surface) 10%, var(--surface) 90%, transparent 100%);
@@ -333,7 +386,7 @@ export default function ReadPage() {
           display: inline-flex; align-items: center; justify-content: center;
           width: 30px; height: 30px;
           border: 1.5px solid var(--anum-border); border-radius: 50%;
-          font-family: 'Amiri', serif; font-size: 12px;
+          font-family: var(--font-quran); font-size: 14px;
           color: var(--anum-text);
           vertical-align: middle; margin: 0 4px;
           direction: ltr; flex-shrink: 0; line-height: 1;
@@ -352,9 +405,9 @@ export default function ReadPage() {
         .vd-iword.active { color: var(--accent); }
 
         .vd-translit-inline {
-          display: block; font-size: 10px; font-style: italic;
+          display: block; font-size: 14px; font-style: italic;
           color: var(--word-translit); direction: ltr; text-align: center;
-          font-family: 'EB Garamond', serif; line-height: 1.2; margin-top: -8px;
+          font-family: var(--font-ui); line-height: 1.2; margin-top: -8px;
         }
 
         .vd-tip {
@@ -366,7 +419,7 @@ export default function ReadPage() {
           padding: 14px 18px; min-width: 120px; max-width: 220px;
           text-align: center; backdrop-filter: blur(12px);
           box-shadow: 0 12px 40px rgba(0,0,0,0.25);
-          font-family: 'EB Garamond', serif; direction: ltr; line-height: 1.5;
+          font-family: var(--font-ui); direction: ltr; line-height: 1.5;
         }
         .vd-tip::after {
           content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
@@ -377,21 +430,26 @@ export default function ReadPage() {
           border: 5px solid transparent; border-top-color: var(--tip-bg); z-index: 1;
         }
         .vd-iword:hover .vd-tip, .vd-iword.active .vd-tip { opacity: 1; transform: translateX(-50%) scale(1); pointer-events: auto; }
-        .vd-tip-meaning { display: block; font-size: 15px; font-weight: 500; color: var(--text-bright); margin-bottom: 5px; }
-        .vd-tip-translit { display: block; font-size: 12px; font-style: italic; color: var(--text-muted); margin-bottom: 8px; }
+        /* Phones: a card above the mini player, so edge words don't get cut off or widen the page */
+        @media (max-width: 767px) {
+          .vd-tip, .vd-iword:hover .vd-tip, .vd-iword.active .vd-tip {
+            position: fixed; bottom: 72px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none;
+          }
+          .vd-tip::before, .vd-tip::after { display: none; }
+        }
+        .vd-tip-meaning { display: block; font-size: 16px; font-weight: 500; color: var(--text-bright); margin-bottom: 5px; }
+        .vd-tip-translit { display: block; font-size: 14px; font-style: italic; color: var(--text-muted); margin-bottom: 8px; }
         .vd-tip-listen {
           display: flex; align-items: center; justify-content: center; gap: 5px;
-          font-size: 11px; color: var(--text-muted);
-          padding-top: 6px; border-top: 1px solid var(--border); letter-spacing: 0.04em;
+          font-size: 14px; color: var(--text-muted);
+          padding-top: 6px; border-top: 1px solid var(--border);
         }
         .vd-iword.active .vd-tip-listen { color: var(--accent); }
 
         .vd-hint {
           display: flex; align-items: center; justify-content: center; gap: 8px;
-          padding: 10px 16px; margin-bottom: 16px;
-          background: var(--hint-bg); border: 1px solid var(--hint-border);
-          border-radius: 8px; font-family: 'EB Garamond', serif;
-          font-size: 13px; color: var(--hint-text); letter-spacing: 0.02em; line-height: 1.5;
+          margin-bottom: 20px; font-family: var(--font-ui);
+          font-size: 14px; color: var(--hint-text); line-height: 1.5;
         }
         .vd-hint svg { flex-shrink: 0; opacity: 0.6; }
 
@@ -399,21 +457,25 @@ export default function ReadPage() {
           text-align: center; padding: 28px 24px 32px;
           border-top: 1px solid var(--border); margin-top: 16px;
         }
-        .vd-page-footer-num { font-family: 'Amiri', serif; font-size: 20px; color: var(--footer-num); font-weight: 500; }
-        .vd-manzil { font-family: 'PDMS Saleem QuranFont', 'Amiri', serif; font-size: 15px; color: var(--text-muted); direction: rtl; margin-top: 6px; }
+        .vd-page-turn { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 28px; }
+        .vd-page-turn button:disabled { opacity: 0.35; cursor: default; }
+        @media (max-width: 767px) { .vd-page-turn .tqg-btn-filled { order: -1; width: 100%; } .vd-page-turn .tqg-btn-ghost { flex: 1; padding-inline: 12px; white-space: nowrap; } }
+        .vd-page-footer-num { font-family: var(--font-quran); font-size: 20px; color: var(--footer-num); font-weight: 500; }
+        .vd-manzil { font-family: var(--font-quran); font-size: 16px; color: var(--text-muted); direction: rtl; margin-top: 6px; }
 
         .vd-arrow {
           position: fixed; top: 50%; transform: translateY(-50%);
           width: 48px; height: 48px;
           display: flex; align-items: center; justify-content: center;
-          border: 1px solid var(--border-medium, rgba(212,180,74,0.15)); border-radius: 50%;
-          color: var(--text-muted, rgba(212,180,74,0.45)); background: color-mix(in srgb, var(--bg, #1A1610) 85%, transparent);
+          border: 1px solid var(--border-medium); border-radius: 50%;
+          color: var(--text-muted); background: color-mix(in srgb, var(--bg) 85%, transparent);
           backdrop-filter: blur(8px); cursor: pointer; transition: all 0.2s; z-index: 30;
         }
-        .vd-arrow:hover { border-color: var(--border-strong, rgba(212,180,74,0.35)); color: var(--accent, #D4B44A); background: color-mix(in srgb, var(--bg, #1A1610) 95%, transparent); }
+        .vd-arrow:hover { border-color: var(--border-strong); color: var(--accent); background: color-mix(in srgb, var(--bg) 95%, transparent); }
         .vd-arrow-l { left: 20px; }
         .vd-arrow-r { right: 20px; }
-        @media (max-width: 767px) { .vd-arrow { width: 40px; height: 40px; } .vd-arrow-l { left: 10px; } .vd-arrow-r { right: 10px; } }
+        /* On phones the arrows would cover the text; the page stepper in the nav does the same job */
+        @media (max-width: 767px) { .vd-arrow { display: none; } }
         .vd-arrow[disabled] { opacity: 0.15; pointer-events: none; }
 
         @keyframes vd-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.7; } }
@@ -430,7 +492,7 @@ export default function ReadPage() {
           padding: 4px 12px;
           border: 1px solid var(--play-btn-border); border-radius: 20px;
           background: var(--play-btn-bg); color: var(--text-muted);
-          font-family: 'EB Garamond', serif; font-size: 13px;
+          font-family: var(--font-ui); font-size: 14px;
           cursor: pointer; transition: all 0.2s; white-space: nowrap;
         }
         .vd-play-btn:hover { border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }
@@ -439,7 +501,7 @@ export default function ReadPage() {
         .vd-wbw-ayah { margin-bottom: 28px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
         .vd-wbw-ayah:last-child { border-bottom: none; margin-bottom: 8px; }
         .vd-wbw-ayah-header { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 14px; }
-        .vd-wbw-ayah-label { font-family: 'EB Garamond', serif; font-size: 13px; color: var(--text-muted); letter-spacing: 0.08em; }
+        .vd-wbw-ayah-label { font-family: var(--font-ui); font-size: 14px; color: var(--text-muted); }
 
         .vd-wbw-words { display: flex; flex-wrap: wrap; gap: 12px; direction: rtl; justify-content: center; margin-bottom: 24px; }
 
@@ -455,45 +517,44 @@ export default function ReadPage() {
         .vd-word-card-speaker { position: absolute; top: 5px; left: 5px; opacity: 0; transition: opacity 0.15s; color: var(--text-muted); }
         .vd-word-card:hover .vd-word-card-speaker, .vd-word-card.playing .vd-word-card-speaker { opacity: 1; }
         .vd-word-card.playing .vd-word-card-speaker { color: var(--accent); }
-        .vd-word-arabic { font-family: 'PDMS Saleem QuranFont', 'Amiri Quran', 'Amiri', serif; font-size: 28px; color: var(--text-bright); line-height: 1.8; direction: rtl; }
-        @media (min-width: 640px) { .vd-word-arabic { font-size: 32px; } }
-        .vd-word-translit { font-size: 10px; color: var(--word-translit); font-style: italic; margin-top: 2px; font-family: 'EB Garamond', serif; direction: ltr; }
-        .vd-word-meaning { font-size: 11px; color: var(--text-muted); margin-top: 4px; text-align: center; font-family: 'EB Garamond', serif; max-width: 90px; line-height: 1.35; direction: ltr; }
+        .vd-word-arabic { font-family: var(--font-quran); font-size: calc(28px * var(--q-scale)); color: var(--text-bright); line-height: 1.8; direction: rtl; }
+        @media (min-width: 640px) { .vd-word-arabic { font-size: calc(32px * var(--q-scale)); } }
+        .vd-word-translit { font-size: calc(14px * var(--q-scale)); color: var(--word-translit); font-style: italic; margin-top: 2px; font-family: var(--font-ui); direction: ltr; }
+        .vd-word-meaning { font-size: calc(16px * var(--q-scale)); color: var(--text); margin-top: 4px; text-align: center; font-family: var(--font-ui); max-width: 120px; line-height: 1.35; direction: ltr; }
 
         .vd-wbw-end {
           display: flex; align-items: center; justify-content: center;
           align-self: center; width: 36px; height: 36px;
           border: 1.5px solid var(--anum-border); border-radius: 50%;
-          font-family: 'Amiri', serif; font-size: 14px;
+          font-family: var(--font-quran); font-size: 16px;
           color: var(--anum-text); flex-shrink: 0; direction: ltr;
         }
 
         .vd-full-translation {
-          font-family: 'EB Garamond', serif; font-size: 15px;
-          color: var(--text-muted, #8A7D5E); line-height: 1.75;
+          font-family: var(--font-heading); font-size: calc(20px * var(--q-scale));
+          color: var(--text); line-height: 1.75;
           text-align: center; padding: 10px 20px;
-          background: var(--surface, rgba(212,180,74,0.02)); border-radius: 8px;
-          border: 1px solid var(--border, rgba(212,180,74,0.05)); direction: ltr;
+          background: var(--surface); border-radius: 8px;
+          border: 1px solid var(--border); direction: ltr;
         }
-        @media (min-width: 640px) { .vd-full-translation { font-size: 16px; padding: 12px 28px; } }
+        @media (min-width: 640px) { .vd-full-translation { font-size: calc(20px * var(--q-scale)); padding: 12px 28px; } }
 
         .vd-trans-ayah { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--trans-ayah-border); }
         .vd-trans-ayah:last-child { border-bottom: none; margin-bottom: 6px; }
         .vd-trans-ayah.playing { background: var(--trans-playing-bg); border-radius: 8px; padding: 16px 20px 20px; margin-left: -20px; margin-right: -20px; }
         .vd-trans-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; direction: ltr; }
         .vd-trans-arabic {
-          font-family: 'PDMS Saleem QuranFont', 'Amiri Quran', 'Amiri', serif;
-          font-size: 32px; line-height: 2.1; direction: rtl;
-          text-align: right; color: var(--text-bright, #F5E8B0); margin-bottom: 12px;
-          word-spacing: 8px; letter-spacing: 0.02em;
+          font-family: var(--font-quran);
+          font-size: calc(32px * var(--q-scale)); line-height: 2.1; direction: rtl;
+          text-align: right; color: var(--text-bright); margin-bottom: 12px;
+          word-spacing: 8px;
         }
-        @media (min-width: 640px) { .vd-trans-arabic { font-size: 38px; line-height: 2.0; word-spacing: 10px; } }
-        @media (min-width: 768px) { .vd-trans-arabic { font-size: 42px; line-height: 2.0; word-spacing: 12px; } }
-        .vd-trans-english { font-family: 'EB Garamond', serif; font-size: 16px; color: var(--text-muted, #8A7D5E); line-height: 1.75; text-align: left; direction: ltr; padding-left: 2px; }
-        @media (min-width: 640px) { .vd-trans-english { font-size: 17px; } }
-        .vd-trans-english.rtl-text { direction: rtl; text-align: right; padding-left: 0; padding-right: 2px; font-size: 19px; line-height: 2.0; }
-        @media (min-width: 640px) { .vd-trans-english.rtl-text { font-size: 21px; } }
-        .vd-trans-ref { font-family: 'EB Garamond', serif; font-size: 14px; color: var(--text-muted); margin-top: 4px; direction: ltr; }
+        @media (min-width: 640px) { .vd-trans-arabic { font-size: calc(38px * var(--q-scale)); line-height: 2.0; word-spacing: 10px; } }
+        @media (min-width: 768px) { .vd-trans-arabic { font-size: calc(42px * var(--q-scale)); line-height: 2.0; word-spacing: 12px; } }
+        .vd-trans-english { font-family: var(--font-heading); font-size: calc(20px * var(--q-scale)); color: var(--text); line-height: 1.75; text-align: left; direction: ltr; padding-left: 2px; }
+        @media (min-width: 640px) { .vd-trans-english { font-size: calc(20px * var(--q-scale)); } }
+        .vd-trans-english.rtl-text { direction: rtl; text-align: right; padding-left: 0; padding-right: 2px; font-family: var(--font-urdu), var(--font-quran); font-size: calc(20px * var(--q-scale)); line-height: 2.3; }
+        .vd-trans-ref { font-family: var(--font-ui); font-size: 16px; color: var(--text-muted); margin-top: 4px; direction: ltr; }
 
         .vd-nav-btn {
           background: none; border: none; cursor: pointer;
@@ -501,6 +562,8 @@ export default function ReadPage() {
           transition: color 0.15s, background 0.15s;
           display: flex; align-items: center; justify-content: center;
         }
+        .vd-size-btn { font-family: var(--font-ui); font-size: 18px; line-height: 1; min-width: 32px; min-height: 32px; }
+        .vd-nav-btn:disabled { opacity: 0.35; cursor: default; }
         .vd-nav-btn:hover { color: var(--accent); background: var(--surface-hover); }
 
         .vd-more-menu {
@@ -514,12 +577,12 @@ export default function ReadPage() {
           display: flex; align-items: center; gap: 8px; width: 100%;
           padding: 8px 14px; border-radius: 6px; font-size: 16px;
           color: var(--text-muted); text-decoration: none; transition: all 0.15s;
-          font-family: 'EB Garamond', serif;
+          font-family: var(--font-ui);
         }
         .vd-more-menu a:hover { background: var(--surface-hover); color: var(--accent); }
       `}</style>
 
-      <div className="vd">
+      <div className="vd" style={{ "--q-scale": textScale } as CSSProperties}>
         <div className="vd-glow" />
 
         {/* ─── Nav ─── */}
@@ -533,8 +596,8 @@ export default function ReadPage() {
                 </svg>
               </button>
               <a href="/" className="flex items-center gap-2">
-                <span style={{ fontFamily: "'EB Garamond', serif", color: "var(--accent)", fontSize: "17px" }}>The Quran Guide</span>
-                <span className="hidden sm:inline" style={{ color: 'rgba(184,152,63,0.5)', fontFamily: "'Amiri', serif", fontSize: "13px", direction: 'rtl', lineHeight: 1 }}>دليل القرآن</span>
+                <span style={{ fontFamily: "var(--font-heading)", fontWeight: 500, color: "var(--accent)", fontSize: "clamp(16px, 4.6vw, 20px)", whiteSpace: "nowrap" }}>The Quran Guide</span>
+                <span className="hidden sm:inline" style={{ color: 'var(--text-muted)', fontFamily: "var(--font-quran)", fontSize: "14px", direction: 'rtl', lineHeight: 1 }}>دليل القرآن</span>
               </a>
             </div>
 
@@ -551,19 +614,13 @@ export default function ReadPage() {
                   <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
                 </svg>
               </button>
-              <button className="vd-nav-btn" onClick={cycleTheme} title={`Theme: ${theme}`}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  {theme === "dark" ? (
-                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
-                  ) : theme === "light" ? (
-                    <>
-                      <circle cx="12" cy="12" r="5" /><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
-                    </>
-                  ) : (
-                    <path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2V3zM22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7V3z" />
-                  )}
-                </svg>
+              <button className="vd-nav-btn vd-size-btn" onClick={() => changeTextScale(-0.1)} disabled={textScale <= MIN_SCALE} aria-label="Smaller text" title="Smaller text">
+                A<span aria-hidden="true">−</span>
               </button>
+              <button className="vd-nav-btn vd-size-btn" onClick={() => changeTextScale(0.1)} disabled={textScale >= MAX_SCALE} aria-label="Larger text" title="Larger text">
+                A<span aria-hidden="true">+</span>
+              </button>
+              <ThemeButton className="vd-nav-btn" />
               <div style={{ position: "relative" }}>
                 <button
                   className="vd-nav-btn"
@@ -598,11 +655,12 @@ export default function ReadPage() {
                 className="vd-page-input"
                 min={1}
                 max={TOTAL_PAGES}
-                value={pageNum}
-                onChange={(e) => {
-                  const v = parseInt(e.target.value);
-                  if (!isNaN(v) && v >= 1 && v <= TOTAL_PAGES) setPageNum(v);
-                }}
+                aria-label="Page number"
+                value={pageDraft ?? pageNum}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setPageDraft(e.target.value)}
+                onBlur={commitPage}
+                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
               />
               <button onClick={() => goTo(pageNum + 1)} disabled={pageNum >= TOTAL_PAGES} aria-label="Next page">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 5l7 7-7 7" /></svg>
@@ -612,7 +670,7 @@ export default function ReadPage() {
             {/* Center: Mode toggle */}
             <ViewModeToggle
               mode={mode}
-              onChange={(m) => { audio.stopAudio(); setMode(m); }}
+              onChange={(m) => { audio.stopAudio(); setMode(m); localStorage.setItem("tqg-view-mode", m); }}
               showTransliteration={showTransliteration}
               onToggleTransliteration={() => setShowTransliteration((p) => !p)}
             />
@@ -632,7 +690,7 @@ export default function ReadPage() {
                   className="vd-nav-btn"
                   onClick={(e) => { e.stopPropagation(); setLangDropdownOpen((v) => !v); }}
                   title="Translation language"
-                  style={{ fontSize: "13px", fontFamily: "'EB Garamond', serif", gap: "4px", padding: "4px 8px" }}
+                  style={{ fontSize: "14px", fontFamily: "var(--font-ui)", gap: "4px", padding: "4px 8px" }}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" />
@@ -669,9 +727,9 @@ export default function ReadPage() {
                           padding: "7px 12px",
                           border: "none",
                           background: translationLang === edition.code ? "var(--surface-hover)" : "none",
-                          color: translationLang === edition.code ? "#D4B44A" : "#8A7D5E",
-                          fontFamily: "'EB Garamond', serif",
-                          fontSize: "15px",
+                          color: translationLang === edition.code ? "var(--accent)" : "var(--text-muted)",
+                          fontFamily: "var(--font-ui)",
+                          fontSize: "16px",
                           cursor: "pointer",
                           borderRadius: "6px",
                           transition: "all 0.15s",
@@ -680,17 +738,17 @@ export default function ReadPage() {
                         onMouseEnter={(e) => {
                           if (translationLang !== edition.code) {
                             e.currentTarget.style.background = "var(--surface)";
-                            e.currentTarget.style.color = "#F0DFA0";
+                            e.currentTarget.style.color = "var(--text)";
                           }
                         }}
                         onMouseLeave={(e) => {
                           if (translationLang !== edition.code) {
                             e.currentTarget.style.background = "none";
-                            e.currentTarget.style.color = "#8A7D5E";
+                            e.currentTarget.style.color = "var(--text-muted)";
                           }
                         }}
                       >
-                        <span style={{ fontWeight: 600, minWidth: "22px" }}>{edition.label}</span>
+                        <span style={{ fontWeight: 500, minWidth: "22px" }}>{edition.label}</span>
                         <span style={{ opacity: 0.7 }}>{edition.name}</span>
                       </button>
                     ))}
@@ -710,7 +768,7 @@ export default function ReadPage() {
         </button>
 
         {/* ─── Mushaf page ─── */}
-        <main className="relative z-10 pb-10" style={{ maxWidth: "100%", margin: "0 auto", paddingTop: "88px" }}>
+        <main className="vd-main relative z-10 pb-10">
           <div className={`vd-mushaf ${mode !== "reading" ? "wide" : ""}`}>
             {!page.loading && page.firstSurah && (
               <div className="vd-page-header">
@@ -727,7 +785,7 @@ export default function ReadPage() {
                     <div style={{ width: "40px", height: "40px", border: "1.5px solid var(--border-medium)", borderRadius: "50%", margin: "0 auto 12px", display: "flex", alignItems: "center", justifyContent: "center" }}>
                       <div style={{ width: "5px", height: "5px", borderRadius: "50%", background: "var(--text-muted)" }} />
                     </div>
-                    <p style={{ color: "var(--text-muted)", fontSize: "12px" }}>Loading...</p>
+                    <p style={{ color: "var(--text-muted)", fontSize: "14px" }}>Loading...</p>
                   </div>
                 </div>
 
@@ -741,7 +799,7 @@ export default function ReadPage() {
                   ayahPlayIdx={page.ayahPlayIdx}
                   stopAudio={audio.stopAudio}
                   playWordAudio={audio.playWordAudio}
-                  playAyahSequence={audio.playAyahSequence}
+                  playAyahSequence={recite}
                   showTransliteration={showTransliteration}
                 />
 
@@ -753,7 +811,7 @@ export default function ReadPage() {
                   pageAyahPlayData={page.pageAyahPlayData}
                   ayahPlayIdx={page.ayahPlayIdx}
                   stopAudio={audio.stopAudio}
-                  playAyahSequence={audio.playAyahSequence}
+                  playAyahSequence={recite}
                 />
 
               ) : (
@@ -776,8 +834,20 @@ export default function ReadPage() {
             {/* Page footer */}
             {!page.loading && (
               <div className="vd-page-footer">
+                <div className="vd-page-turn">
+                  <button className="tqg-btn-ghost" onClick={() => goTo(pageNum - 1)} disabled={pageNum <= 1}>&larr; Previous</button>
+                  <button
+                    className="tqg-btn-ghost"
+                    aria-pressed={pageRead}
+                    onClick={() => setPageRead(togglePage(pageNum))}
+                    title="Counts towards your khatmah"
+                  >
+                    {pageRead ? "✓ Page read" : "Mark as read"}
+                  </button>
+                  <button className="tqg-btn-filled" onClick={() => goTo(pageNum + 1)} disabled={pageNum >= TOTAL_PAGES}>Next page &rarr;</button>
+                </div>
                 <div className="vd-page-footer-num">{toArabicNum(pageNum)}</div>
-                <div style={{ color: "var(--text-muted)", fontSize: "12px", marginTop: "6px", fontFamily: "'EB Garamond', serif", letterSpacing: "0.03em" }}>
+                <div style={{ color: "var(--text-muted)", fontSize: "14px", marginTop: "6px", fontFamily: "var(--font-ui)" }}>
                   {page.groupedBySurah.map((g, i) => (
                     <span key={i}>{g.surah.englishName}{i < page.groupedBySurah.length - 1 ? " \u00b7 " : ""}</span>
                   ))}
@@ -810,14 +880,14 @@ export default function ReadPage() {
         {/* ─── Mini Player ─── */}
         <MiniPlayer
           isPlaying={audio.playingAyah !== null || audio.playingWordId !== null}
-          currentAyah={audio.playingAyah}
+          label={playing ? `${playing.surah.englishName} ${playing.surah.number}:${playing.numberInSurah}` : "Word"}
           reciter={audio.reciter}
           speed={audio.speed}
-          loopMode={audio.loopMode}
+          loop={audio.loop}
           onStop={audio.stopAudio}
           onCycleSpeed={audio.cycleSpeed}
           onCycleReciter={audio.cycleReciter}
-          onCycleLoop={audio.cycleLoopMode}
+          onCycleLoop={audio.toggleLoop}
         />
       </div>
     </>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { EB_Garamond, Inter, Amiri } from "next/font/google";
+import { EB_Garamond, Inter, Amiri, Noto_Nastaliq_Urdu } from "next/font/google";
 import "./globals.css";
 import "../styles/design-system.css";
 import "../styles/theme.css";
@@ -24,9 +24,18 @@ const amiri = Amiri({
   display: "swap",
 });
 
+// Urdu translation in the reader. Not preloaded: only fetched when Urdu is on the page.
+const urdu = Noto_Nastaliq_Urdu({
+  subsets: ["arabic"],
+  weight: "400",
+  variable: "--font-urdu",
+  display: "swap",
+  preload: false,
+});
+
 export const metadata: Metadata = {
-  title: "The Quran Guide — Your AI-Powered Quran Companion",
-  description: "Read, understand, and live the Holy Quran with AI-powered tafsir, word-by-word translation, and audio recitation.",
+  title: "The Quran Guide — Your Quran Companion",
+  description: "Read, understand, and live the Holy Quran with surah insights, word-by-word translation, and audio recitation.",
   icons: {
     icon: "/favicon.svg",
   },
@@ -38,10 +47,21 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="dark">
-      <body
-        className={`${inter.variable} ${ebGaramond.variable} ${amiri.variable}`}
-      >
+    <html
+      lang="en"
+      data-theme="dark"
+      className={`${inter.variable} ${ebGaramond.variable} ${amiri.variable} ${urdu.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Apply the saved theme before first paint */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("tqg-theme");if(/^(light|sepia)$/.test(t))document.documentElement.dataset.theme=t}catch(e){}`,
+          }}
+        />
+      </head>
+      <body>
         <ThemeWrapper>{children}</ThemeWrapper>
       </body>
     </html>

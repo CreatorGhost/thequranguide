@@ -1,19 +1,10 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import type { QWord, AyahPlayData } from "@/types/quran";
 import { getWordAudioUrl, getAyahAudioUrl } from "@/lib/utils";
 
-export interface AudioState {
-  playingWordId: number | null;
-  playingAyah: number | null;
-  isSequentialPlaying: string | null;
-  reciter: string;
-  speed: number;
-  loopMode: "none" | "single" | "range";
-  loopRange: [number, number] | null;
-}
-
+const RECITERS = ["ar.alafasy", "ar.abdulbasit", "ar.sudais"];
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5];
 
 export function useAudio() {
@@ -22,14 +13,18 @@ export function useAudio() {
   const [isSequentialPlaying, setIsSequentialPlaying] = useState<string | null>(null);
   const [reciter, setReciter] = useState("ar.alafasy");
   const [speed, setSpeed] = useState(1);
-  const [loopMode, setLoopMode] = useState<"none" | "single" | "range">("none");
-  const [loopRange, setLoopRange] = useState<[number, number] | null>(null);
+  const [loop, setLoop] = useState(false);
+  // What a running recitation reads, so the player's buttons work while it plays
+  const live = useRef({ reciter, speed, loop });
+  live.current = { reciter, speed, loop };
+  const run = useRef(0); // only the latest recitation may continue
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const stopFlagRef = useRef(false);
   const tooltipTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stopAudio = useCallback(() => {
     stopFlagRef.current = true;
+    run.current++;
     if (tooltipTimeoutRef.current) {
       clearTimeout(tooltipTimeoutRef.current);
       tooltipTimeoutRef.current = null;
@@ -48,7 +43,7 @@ export function useAudio() {
     stopFlagRef.current = false;
     const url = getWordAudioUrl(word, verseKey);
     const audio = new Audio(url);
-    audio.playbackRate = speed;
+    audio.playbackRate = live.current.speed;
     audioRef.current = audio;
     setPlayingWordId(word.id);
     audio.play().catch(() => setPlayingWordId(null));
@@ -60,19 +55,19 @@ export function useAudio() {
       setPlayingWordId(null);
       audioRef.current = null;
     };
-  }, [stopAudio, speed]);
+  }, [stopAudio]);
 
   const playAyahAudio = useCallback((globalAyahNum: number) => {
     stopAudio();
     stopFlagRef.current = false;
-    const url = getAyahAudioUrl(globalAyahNum, reciter);
+    const url = getAyahAudioUrl(globalAyahNum, live.current.reciter);
     const audio = new Audio(url);
-    audio.playbackRate = speed;
+    audio.playbackRate = live.current.speed;
     audioRef.current = audio;
     setPlayingAyah(globalAyahNum);
     audio.play().catch(() => setPlayingAyah(null));
     audio.onended = () => {
-      if (loopMode === "single") {
+      if (live.current.loop) {
         audio.currentTime = 0;
         audio.play().catch(() => setPlayingAyah(null));
         return;
@@ -84,59 +79,38 @@ export function useAudio() {
       setPlayingAyah(null);
       audioRef.current = null;
     };
-  }, [stopAudio, reciter, speed, loopMode]);
+  }, [stopAudio]);
 
-  const playAyahSequence = useCallback(async (startIdx: number, ayahDataList: AyahPlayData[]) => {
+  /** Recites from one ayah to the end of the list, then calls onEnd (the next page) */
+  const playAyahSequence = useCallback(async (startIdx: number, list: AyahPlayData[], onEnd?: () => void) => {
     stopAudio();
     stopFlagRef.current = false;
+    const mine = run.current;
+    const stopped = () => run.current !== mine;
 
-    const playFrom = async (fromIdx: number) => {
-      for (let i = fromIdx; i < ayahDataList.length; i++) {
-        if (stopFlagRef.current) break;
-        const { ayahNum } = ayahDataList[i];
-        setPlayingAyah(ayahNum);
+    for (let i = startIdx; i < list.length; ) {
+      const { ayahNum } = list[i];
+      setPlayingAyah(ayahNum);
+      setTimeout(() => document.querySelector(".vd-ayah-playing, .vd-trans-ayah.playing")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
 
-        setTimeout(() => {
-          const el = document.querySelector(".vd-ayah-playing");
-          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-        }, 50);
-
-        // Play full ayah audio (not word-by-word)
-        const url = getAyahAudioUrl(ayahNum, reciter);
-        const audio = new Audio(url);
-        audio.playbackRate = speed;
-        audioRef.current = audio;
-
-        await new Promise<void>((resolve) => {
-          audio.play().catch(() => resolve());
-          audio.onended = () => resolve();
-          audio.onerror = () => resolve();
-        });
-
-        if (stopFlagRef.current) break;
-
-        // Handle single ayah loop
-        if (loopMode === "single") {
-          i--; // replay same ayah
-          await new Promise((r) => setTimeout(r, 300));
-          continue;
-        }
-
-        await new Promise((r) => setTimeout(r, 400));
-      }
-
-      // Handle range loop
-      if (!stopFlagRef.current && loopMode === "range" && loopRange) {
-        await playFrom(loopRange[0]);
-        return;
-      }
-
-      setPlayingAyah(null);
-      audioRef.current = null;
-    };
-
-    await playFrom(startIdx);
-  }, [stopAudio, reciter, speed, loopMode, loopRange]);
+      const audio = new Audio(getAyahAudioUrl(ayahNum, live.current.reciter));
+      audio.playbackRate = live.current.speed;
+      audioRef.current = audio;
+      const ok = await new Promise<boolean>((resolve) => {
+        audio.onended = () => resolve(true);
+        audio.onerror = () => resolve(false);
+        audio.play().catch(() => resolve(false));
+      });
+      if (stopped()) return;
+      if (!ok) { stopAudio(); return; } // offline: stop instead of racing silently through the page
+      await new Promise((r) => setTimeout(r, 400));
+      if (stopped()) return;
+      if (!live.current.loop) i++;
+    }
+    setPlayingAyah(null);
+    audioRef.current = null;
+    onEnd?.();
+  }, [stopAudio]);
 
   const playWordsSequentially = useCallback(async (words: QWord[], verseKey: string) => {
     stopAudio();
@@ -148,7 +122,7 @@ export function useAudio() {
       if (word.char_type_name !== "word") continue;
       const url = getWordAudioUrl(word, verseKey);
       const audio = new Audio(url);
-      audio.playbackRate = speed;
+      audio.playbackRate = live.current.speed;
       audioRef.current = audio;
       setPlayingWordId(word.id);
       await new Promise<void>((resolve) => {
@@ -162,30 +136,24 @@ export function useAudio() {
     setPlayingWordId(null);
     setIsSequentialPlaying(null);
     audioRef.current = null;
-  }, [stopAudio, speed]);
+  }, [stopAudio]);
 
-  const cycleSpeed = useCallback(() => {
-    setSpeed((prev) => {
-      const idx = SPEEDS.indexOf(prev);
-      return SPEEDS[(idx + 1) % SPEEDS.length];
-    });
+  useEffect(() => {
+    const saved = localStorage.getItem("tqg-reciter");
+    if (saved && RECITERS.includes(saved)) setReciter(saved);
   }, []);
 
-  const cycleReciter = useCallback(() => {
-    const reciters = ["ar.alafasy", "ar.abdulbasit", "ar.sudais"];
-    setReciter((prev) => {
-      const idx = reciters.indexOf(prev);
-      return reciters[(idx + 1) % reciters.length];
-    });
-  }, []);
-
-  const cycleLoopMode = useCallback(() => {
-    setLoopMode((prev) => {
-      if (prev === "none") return "single";
-      if (prev === "single") return "range";
-      return "none";
-    });
-  }, []);
+  const cycleSpeed = () => {
+    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    setSpeed(next);
+    if (audioRef.current) audioRef.current.playbackRate = next;
+  };
+  const cycleReciter = () => {
+    const next = RECITERS[(RECITERS.indexOf(reciter) + 1) % RECITERS.length];
+    setReciter(next);
+    localStorage.setItem("tqg-reciter", next);
+  };
+  const toggleLoop = () => setLoop((on) => !on);
 
   return {
     playingWordId,
@@ -193,8 +161,7 @@ export function useAudio() {
     isSequentialPlaying,
     reciter,
     speed,
-    loopMode,
-    loopRange,
+    loop,
     stopAudio,
     playWordAudio,
     playAyahAudio,
@@ -202,8 +169,6 @@ export function useAudio() {
     playWordsSequentially,
     cycleSpeed,
     cycleReciter,
-    cycleLoopMode,
-    setReciter,
-    setLoopRange,
+    toggleLoop,
   };
 }

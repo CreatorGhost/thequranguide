@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -125,7 +125,9 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 export default function QuizPage() {
-  const [questions] = useState(() => shuffle(QUIZ_BANK).slice(0, 8));
+  // Shuffle after mount: a random order during render doesn't match the server's HTML
+  const [questions, setQuestions] = useState(() => QUIZ_BANK.slice(0, 8));
+  useEffect(() => setQuestions(shuffle(QUIZ_BANK).slice(0, 8)), []);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [score, setScore] = useState(0);
@@ -149,6 +151,7 @@ export default function QuizPage() {
   }, [currentIdx, questions.length]);
 
   const restart = useCallback(() => {
+    setQuestions(shuffle(QUIZ_BANK).slice(0, 8));
     setCurrentIdx(0);
     setSelected(null);
     setScore(0);
@@ -160,44 +163,44 @@ export default function QuizPage() {
       <style>{`
         .quiz-option {
           padding: 14px 20px; border-radius: 12px; cursor: pointer; transition: all 0.2s;
-          border: 1px solid rgba(212,180,74,0.12); background: rgba(212,180,74,0.03);
-          font-family: var(--font-eb-garamond), 'EB Garamond', serif; font-size: 15px; color: #F0DFA0;
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.12); background: rgb(var(--tqg-gold-rgb) / 0.03);
+          font-family: var(--font-ui); font-size: 18px; color: var(--tqg-text);
           text-align: left; width: 100%; display: block;
         }
-        .quiz-option:hover { border-color: rgba(212,180,74,0.30); background: rgba(212,180,74,0.06); }
-        .quiz-option.correct { border-color: #4ade80; background: rgba(74,222,128,0.08); color: #4ade80; }
-        .quiz-option.wrong { border-color: #f87171; background: rgba(248,113,113,0.08); color: #f87171; }
+        .quiz-option:hover { border-color: rgb(var(--tqg-gold-rgb) / 0.30); background: rgb(var(--tqg-gold-rgb) / 0.06); }
+        .quiz-option.correct { border-color: var(--tqg-green); background: rgba(74,222,128,0.08); color: var(--tqg-green); }
+        .quiz-option.wrong { border-color: var(--tqg-red); background: rgba(248,113,113,0.08); color: var(--tqg-red); }
         .quiz-option.dimmed { opacity: 0.5; }
       `}</style>
 
-      <div className="tqg-page tqg-noise" style={{ color: '#F0DFA0' }}>
+      <div className="tqg-page" style={{ color: 'var(--tqg-text)' }}>
         <div className="tqg-glow" />
         <Navbar currentPath="/quiz" />
 
         <div className="max-w-2xl mx-auto px-6" style={{ paddingTop: "96px", paddingBottom: "48px" }}>
           {finished ? (
             <div style={{ textAlign: "center" }}>
-              <h1 className="tqg-heading" style={{ fontSize: "48px", color: "#D4B44A", marginBottom: "8px" }}>
+              <h1 className="tqg-heading text-4xl md:text-5xl" style={{ color: "var(--tqg-gold-light)", marginBottom: "8px" }}>
                 {score}/{questions.length}
               </h1>
-              <p style={{ color: "#8A7D5E", fontSize: "16px", marginBottom: "32px" }}>
+              <p style={{ color: "var(--tqg-text-muted)", fontSize: "16px", marginBottom: "32px" }}>
                 {score === questions.length ? "MashAllah! Perfect score!" :
                  score >= questions.length * 0.7 ? "Great job! Keep learning!" :
                  "Good effort! Review and try again."}
               </p>
               <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
                 <button onClick={restart} className="tqg-btn-filled" style={{
-                  padding: "12px 32px", borderRadius: "10px", fontSize: "15px",
+                  padding: "12px 32px", borderRadius: "10px", fontSize: "16px",
                 }}>
                   Try Again
                 </button>
                 <Link href="/learn" className="tqg-btn-ghost" style={{
-                  padding: "12px 32px", borderRadius: "10px", fontSize: "15px",
+                  padding: "12px 32px", borderRadius: "10px", fontSize: "16px",
                 }}>
                   Study More
                 </Link>
                 <Link href="/read" className="tqg-btn-ghost" style={{
-                  padding: "12px 32px", borderRadius: "10px", fontSize: "15px",
+                  padding: "12px 32px", borderRadius: "10px", fontSize: "16px",
                 }}>
                   Open Reader
                 </Link>
@@ -208,17 +211,17 @@ export default function QuizPage() {
               {/* Progress bar */}
               <div style={{ marginBottom: "32px" }}>
                 <div className="flex items-center justify-between" style={{ marginBottom: "8px" }}>
-                  <span style={{ fontSize: "12px", color: "#8A7D5E" }}>
+                  <span style={{ fontSize: "14px", color: "var(--tqg-text-muted)" }}>
                     Question {currentIdx + 1} of {questions.length}
                   </span>
-                  <span style={{ fontSize: "12px", color: "#D4B44A" }}>
+                  <span style={{ fontSize: "14px", color: "var(--tqg-gold-light)" }}>
                     Score: {score}
                   </span>
                 </div>
-                <div style={{ height: "3px", background: "rgba(212,180,74,0.10)", borderRadius: "2px" }}>
+                <div style={{ height: "3px", background: "rgb(var(--tqg-gold-rgb) / 0.10)", borderRadius: "2px" }}>
                   <div style={{
                     height: "100%", borderRadius: "2px",
-                    background: "linear-gradient(90deg, #D4B44A, #B89830)",
+                    background: "linear-gradient(90deg, var(--tqg-gold-light), var(--tqg-gold))",
                     width: `${((currentIdx + 1) / questions.length) * 100}%`,
                     transition: "width 0.3s ease",
                   }} />
@@ -229,29 +232,29 @@ export default function QuizPage() {
               <div style={{ marginBottom: "32px" }}>
                 <span style={{
                   display: "inline-block", padding: "2px 10px", borderRadius: "12px",
-                  background: "rgba(212,180,74,0.06)", border: "1px solid rgba(212,180,74,0.12)",
-                  fontSize: "11px", color: "#8A7D5E", marginBottom: "16px",
+                  background: "rgb(var(--tqg-gold-rgb) / 0.06)", border: "1px solid rgb(var(--tqg-gold-rgb) / 0.12)",
+                  fontSize: "14px", color: "var(--tqg-text-muted)", marginBottom: "16px",
                   textTransform: "capitalize",
                 }}>
                   {q.type.replace(/-/g, " ")}
                 </span>
 
-                <h2 className="tqg-heading" style={{ fontSize: "22px", color: "#F5E8B0", marginBottom: "12px", fontWeight: 500 }}>
+                <h2 className="tqg-heading text-3xl" style={{ color: "var(--tqg-arabic)", marginBottom: "12px", }}>
                   {q.question}
                 </h2>
 
                 {q.questionArabic && (
                   <p className="tqg-arabic" style={{
-                    fontSize: "36px", color: "#D4B44A",
+                    fontSize: "36px", color: "var(--tqg-gold-light)",
                     textAlign: "center", lineHeight: 2.2, marginBottom: "8px",
-                    padding: "16px", background: "rgba(212,180,74,0.03)",
-                    borderRadius: "12px", border: "1px solid rgba(212,180,74,0.08)",
+                    padding: "16px", background: "rgb(var(--tqg-gold-rgb) / 0.03)",
+                    borderRadius: "12px", border: "1px solid rgb(var(--tqg-gold-rgb) / 0.08)",
                   }}>
                     {q.questionArabic}
                   </p>
                 )}
 
-                <p style={{ fontSize: "11px", color: "#8A7D5E" }}>Ref: {q.reference}</p>
+                <p style={{ fontSize: "14px", color: "var(--tqg-text-muted)" }}>Ref: {q.reference}</p>
               </div>
 
               {/* Options */}
@@ -265,8 +268,8 @@ export default function QuizPage() {
                   }
                   return (
                     <button key={i} className={cls} onClick={() => handleSelect(i)}
-                      style={opt.match(/[\u0600-\u06FF]/) ? { fontFamily: "'PDMS Saleem QuranFont', 'Amiri', serif", fontSize: "24px", direction: "rtl", textAlign: "right", lineHeight: 1.8 } : {}}>
-                      <span style={{ marginRight: "10px", color: "#8A7D5E", fontSize: "12px" }}>{String.fromCharCode(65 + i)}.</span>
+                      style={opt.match(/[\u0600-\u06FF]/) ? { fontFamily: "var(--font-quran)", fontSize: "24px", direction: "rtl", textAlign: "right", lineHeight: 1.8 } : {}}>
+                      <span style={{ marginRight: "10px", color: "var(--tqg-text-muted)", fontSize: "14px" }}>{String.fromCharCode(65 + i)}.</span>
                       {opt}
                     </button>
                   );
@@ -277,7 +280,7 @@ export default function QuizPage() {
               {selected !== null && (
                 <button onClick={handleNext} className="tqg-btn-filled" style={{
                   padding: "12px 32px", borderRadius: "10px",
-                  fontSize: "14px", width: "100%",
+                  fontSize: "16px", width: "100%",
                 }}>
                   {currentIdx + 1 >= questions.length ? "See Results" : "Next Question"}
                 </button>

@@ -56,7 +56,7 @@ export function TranslationMode({
               const translation = translationMap.get(verseKey);
               const isPlaying = playingAyah === ayah.number;
               return (
-                <div key={ayah.number} className={`vd-trans-ayah ${isPlaying ? "playing" : ""}`}>
+                <div key={ayah.number} id={`ayah-${ayah.surah.number}-${ayah.numberInSurah}`} className={`vd-trans-ayah ${isPlaying ? "playing" : ""}`}>
                   <div className="vd-trans-header">
                     <div className="vd-trans-ref">
                       {ayah.surah.englishName} {ayah.surah.number}:{ayah.numberInSurah}

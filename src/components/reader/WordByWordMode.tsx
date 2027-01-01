@@ -82,7 +82,7 @@ export function WordByWordMode({
               const isSeqPlaying = isSequentialPlaying === verse.verse_key;
               const isAyahPlaying = globalNum != null && playingAyah === globalNum;
               return (
-                <div key={verse.id} className="vd-wbw-ayah">
+                <div key={verse.id} id={`ayah-${verse.verse_key.replace(":", "-")}`} className="vd-wbw-ayah">
                   <div className="vd-wbw-ayah-header">
                     <button
                       className={`vd-play-btn ${isAyahPlaying ? "playing" : ""}`}
@@ -127,7 +127,7 @@ export function WordByWordMode({
                           <div className="vd-word-card-speaker">
                             <SpeakerIcon size={10} />
                           </div>
-                          <div className="vd-word-arabic">{word.text_indopak || word.text_uthmani || word.text}</div>
+                          <div className="vd-word-arabic">{word.text}</div>
                           {word.transliteration?.text && (
                             <div className="vd-word-translit">{word.transliteration.text}</div>
                           )}
@@ -141,7 +141,7 @@ export function WordByWordMode({
                   {translation && (
                     <div
                       className="vd-full-translation"
-                      style={isRtlText(translation) ? { direction: "rtl", textAlign: "right", fontSize: "19px", lineHeight: 2.0 } : {}}
+                      style={isRtlText(translation) ? { direction: "rtl", textAlign: "right", fontFamily: "var(--font-urdu), var(--font-quran)", lineHeight: 2.3 } : {}}
                     >
                       {translation}
                     </div>

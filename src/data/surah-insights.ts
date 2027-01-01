@@ -167,21 +167,21 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
           "The one who creates, owns, sustains, nourishes, and develops something from its beginning to its completion. Unlike 'Ilah' (God to be worshipped), 'Rabb' emphasizes the nurturing, caregiving aspect of Allah. A parent raises a child — Allah is the Rabb of all existence.",
       },
       {
-        arabic: "ٱلرَّحْمَـٰن",
+        arabic: "الرَّحۡمٰنِ",
         transliteration: "Ar-Rahman",
         surfaceMeaning: "The Most Merciful",
         deeperMeaning:
           "An intensive form (fa'lan pattern) indicating an overwhelming, all-encompassing mercy that covers every creature right now — believer or not, human or not. It's a mercy built into the fabric of creation itself: the air you breathe, the food that grows, the sun that rises — all Rahman.",
       },
       {
-        arabic: "ٱلرَّحِيم",
+        arabic: "الرَّحِيۡمِ",
         transliteration: "Ar-Rahim",
         surfaceMeaning: "The Especially Merciful",
         deeperMeaning:
           "A form (fa'il pattern) indicating a deliberate, specific mercy directed at those who seek it. While Rahman is the rain that falls on everyone, Rahim is the shade given specifically to the one who comes under it. This is the mercy of guidance, forgiveness, and paradise.",
       },
       {
-        arabic: "ٱلصِّرَٰط ٱلْمُسْتَقِيم",
+        arabic: "الصِّرَاطَ الۡمُسۡتَقِيۡمَ",
         transliteration: "As-Sirat al-Mustaqim",
         surfaceMeaning: "The Straight Path",
         deeperMeaning:
@@ -222,7 +222,7 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
     notableVerses: [
       {
         ayah: 2,
-        arabic: "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ",
+        arabic: "اَلۡحَمۡدُ لِلّٰهِ رَبِّ الۡعٰلَمِيۡنَ",
         translation: "All praise is due to Allah, Lord of all the worlds.",
         tafsirExcerpt:
           "Ibn Kathir explains that 'al-hamd' encompasses both praise and gratitude — it is praising Allah for who He is (His attributes) AND thanking Him for what He does (His blessings). The definite article 'al' before 'hamd' means ALL praise, in its entirety, in every form, belongs to Allah. Even when you praise a person for something good, the ultimate praise returns to Allah who gave them that quality.",
@@ -235,7 +235,7 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
       },
       {
         ayah: 5,
-        arabic: "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
+        arabic: "اِيَّاكَ نَعۡبُدُ وَاِيَّاكَ نَسۡتَعِيۡنُ",
         translation: "You alone we worship, and You alone we ask for help.",
         tafsirExcerpt:
           "Ibn Kathir calls this verse the essence of the entire Quran. The first half is a covenant from the servant to Allah (I will worship only You), and the second half is a request for Allah to fulfill His promise (help me do it). Al-Tabari notes that this verse refutes every form of shirk — you cannot worship Allah while relying on something else for your ultimate help. Ibn al-Qayyim wrote that this single verse, if truly understood and lived, would be sufficient for a person's entire spiritual life.",
@@ -248,7 +248,7 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
       },
       {
         ayah: 6,
-        arabic: "ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ",
+        arabic: "اِهۡدِنَا الصِّرَاطَ الۡمُسۡتَقِيۡمَ",
         translation: "Guide us to the straight path.",
         tafsirExcerpt:
           "Al-Tabari collects multiple interpretations of 'the straight path': it is Islam, it is the Quran, it is the Prophet ﷺ himself, it is the truth. All of these are correct — they are different facets of the same reality. Ibn al-Qayyim adds that 'guidance' has four levels: (1) general guidance given to all creation (instincts, natural order), (2) guidance of explanation (sending prophets and books), (3) guidance of tawfiq (the internal push to accept and act on truth), and (4) guidance in the Hereafter (to Paradise). When you say 'ihdina,' you are asking for all four.",
@@ -387,7 +387,7 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
           "Used in verse 7 and 46 to describe everything on earth. Zinah is something beautiful placed on top of something else — like jewelry on a body. This world's pleasures are decoration on a test. They're real and beautiful, but they're not the substance. The substance is underneath: your deeds, your character, your relationship with Allah.",
       },
       {
-        arabic: "مَا شَاءَ ٱللَّهُ",
+        arabic: "مَا شَآءَ اللّٰهُ",
         transliteration: "Masha'Allah",
         surfaceMeaning: "What Allah has willed",
         deeperMeaning:
@@ -482,7 +482,7 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
     notableVerses: [
       {
         ayah: 10,
-        arabic: "رَبَّنَآ ءَاتِنَا مِن لَّدُنكَ رَحْمَةً وَهَيِّئْ لَنَا مِنْ أَمْرِنَا رَشَدًا",
+        arabic: "رَبَّنَاۤ اٰتِنَا مِنۡ لَّدُنۡكَ رَحۡمَةً وَّهَيِّئۡ لَـنَا مِنۡ اَمۡرِنَا رَشَدًا",
         translation: "Our Lord, grant us from Yourself mercy and prepare for us from our affair right guidance.",
         tafsirExcerpt:
           "Ibn Kathir notes that the youth asked for 'mercy from Yourself' (min ladunka) — emphasizing that they wanted mercy directly from Allah's special treasury, not through ordinary means. They also asked for 'rushd' — mature, sound guidance — not just any guidance, but the wisdom to handle their terrifying situation. They didn't ask for their enemies to be destroyed or for wealth or safety specifically — they trusted Allah to decide the form their rescue would take.",
@@ -495,7 +495,7 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
       },
       {
         ayah: 39,
-        arabic: "مَا شَآءَ ٱللَّهُ لَا قُوَّةَ إِلَّا بِٱللَّهِ",
+        arabic: "مَا شَآءَ اللّٰهُ ۙ لَا قُوَّةَ اِلَّا بِاللّٰهِ",
         translation: "What Allah has willed; there is no power except through Allah.",
         tafsirExcerpt:
           "Al-Qurtubi explains this is the correct response when you see something you admire — whether it's your own blessing or someone else's. 'Masha'Allah' acknowledges that everything exists by Allah's will, and 'la quwwata illa billah' acknowledges that all power and ability to maintain blessings comes from Allah. The believing friend was teaching the garden owner the medicine for his arrogance, but he refused to take it.",
@@ -508,7 +508,7 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
       },
       {
         ayah: 110,
-        arabic: "فَمَن كَانَ يَرْجُوا۟ لِقَآءَ رَبِّهِۦ فَلْيَعْمَلْ عَمَلًا صَـٰلِحًا وَلَا يُشْرِكْ بِعِبَادَةِ رَبِّهِۦٓ أَحَدًا",
+        arabic: "فَمَنۡ كَانَ يَرۡجُوۡا لِقَآءَ رَبِّهٖ فَلۡيَـعۡمَلۡ عَمَلًا صَالِحًـا وَّلَا يُشۡرِكۡ بِعِبَادَةِ رَبِّهٖۤ اَحَدًا",
         translation: "So whoever hopes for the meeting with his Lord, let him do righteous work and not associate in the worship of his Lord anyone.",
         tafsirExcerpt:
           "Ibn Kathir says this is one of the most comprehensive verses in the Quran. It contains two conditions for any deed to be accepted: (1) it must be righteous — meaning done correctly according to the Sunnah, and (2) it must be purely for Allah — meaning free from any form of showing off or associating partners. If either condition is missing, the deed is rejected. A beautiful deed done for people's praise fails condition 2. A sincere deed done incorrectly fails condition 1. You need both.",
@@ -620,7 +620,7 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
 
     keyVocabulary: [
       {
-        arabic: "ٱلضُّحَىٰ",
+        arabic: "الضُّحٰى",
         transliteration: "Ad-Duha",
         surfaceMeaning: "The morning brightness / forenoon",
         deeperMeaning:
@@ -688,7 +688,7 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
     notableVerses: [
       {
         ayah: 3,
-        arabic: "مَا وَدَّعَكَ رَبُّكَ وَمَا قَلَىٰ",
+        arabic: "مَا وَدَّعَكَ رَبُّكَ وَمَا قَلٰى",
         translation: "Your Lord has not taken leave of you, nor has He detested you.",
         tafsirExcerpt:
           "Ibn Kathir says this verse was the direct answer to the taunts of the Quraysh. Scholars note that Allah said 'your Lord' (Rabbuka) — using the possessive form — to emphasize closeness. He didn't say 'Allah has not abandoned you'; He said 'YOUR Lord' — the One who is specifically your nurturer, your caretaker, your guardian. The relationship is personal. Al-Qurtubi adds that 'ma qala' (nor detested) is mentioned second because it's an even worse fear than being left — the Prophet ﷺ didn't just fear absence, he feared active displeasure.",
@@ -701,7 +701,7 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
       },
       {
         ayah: 5,
-        arabic: "وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰ",
+        arabic: "وَلَسَوۡفَ يُعۡطِيۡكَ رَبُّكَ فَتَرۡضٰى",
         translation: "And your Lord is going to give you, and you will be satisfied.",
         tafsirExcerpt:
           "This verse is considered one of the most hopeful promises in the Quran. Ibn Kathir relates that the Prophet ﷺ, after this verse was revealed, said about his intercession on the Day of Judgment: 'Then I will be satisfied.' Meaning the ultimate fulfillment of this promise is the Prophet's intercession for his entire ummah. Some scholars wept when they heard this verse, saying: the Prophet ﷺ would not be satisfied while a single member of his ummah remains in the fire. Al-Hasan al-Basri said: this means Allah will give the Prophet ﷺ in the Hereafter until he is completely content — and his contentment includes the wellbeing of those who followed him.",
@@ -714,7 +714,7 @@ export const SURAH_INSIGHTS: Record<number, SurahInsight> = {
       },
       {
         ayah: 11,
-        arabic: "وَأَمَّا بِنِعْمَةِ رَبِّكَ فَحَدِّثْ",
+        arabic: "وَاَمَّا بِنِعۡمَةِ رَبِّكَ فَحَدِّثۡ",
         translation: "And as for the favor of your Lord, report it.",
         tafsirExcerpt:
           "The scholars have two main interpretations. First, 'the favor' refers to the Quran and prophethood — meaning: proclaim your message, don't keep it private out of fear. Second, it refers to all of Allah's blessings generally — meaning: express gratitude by talking about what Allah has given you. Both interpretations are correct and complementary. Ibn Kathir ties it to the previous verses: Allah reminded the Prophet ﷺ of being orphaned, lost, and poor — these memories aren't meant to shame him but to highlight how far Allah brought him. Now, share that journey.",

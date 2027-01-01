@@ -3,10 +3,12 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { PageLayout } from "@/components/layout/PageLayout";
+import { plain } from "@/lib/utils";
 import { SURAHS } from "@/data/surahs";
 import { hasCuratedInsight, getCuratedSurahNumbers } from "@/data/surah-insights";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// Without a backend the built-in guides are used. Never default to localhost: visitors' browsers would call their own machine
+const API_BASE = process.env.NEXT_PUBLIC_API_URL;
 
 type Filter = "all" | "featured" | "meccan" | "medinan";
 
@@ -18,8 +20,23 @@ export default function InsightsPage() {
   const [apiInsights, setApiInsights] = useState<Set<number>>(new Set());
   const [featuredCount, setFeaturedCount] = useState(STATIC_FEATURED.length);
 
+  // The filter and search live in the address, so they are still there when you come back from a surah
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const f = p.get("show");
+    if (f === "featured" || f === "meccan" || f === "medinan") setFilter(f);
+    setSearch(p.get("q") ?? "");
+  }, []);
+  const remember = (f: Filter, q: string) => {
+    setFilter(f);
+    setSearch(q);
+    const p = new URLSearchParams({ ...(f !== "all" && { show: f }), ...(q && { q }) });
+    window.history.replaceState(null, "", `/insights${p.size ? `?${p}` : ""}`);
+  };
+
   // Fetch insight availability from API
   useEffect(() => {
+    if (!API_BASE) return;
     fetch(`${API_BASE}/api/insights`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -48,7 +65,7 @@ export default function InsightsPage() {
     if (search) {
       const q = search.toLowerCase();
       return (
-        s.englishName.toLowerCase().includes(q) ||
+        (plain(q) && plain(s.englishName).includes(plain(q))) ||
         s.englishNameTranslation.toLowerCase().includes(q) ||
         s.name.includes(search) ||
         String(s.number) === q
@@ -63,7 +80,7 @@ export default function InsightsPage() {
         .ins-filter-btn {
           padding: 6px 16px;
           border-radius: 20px;
-          font-size: 13px;
+          font-size: 14px;
           font-weight: 500;
           border: 1px solid var(--tqg-border-subtle);
           background: transparent;
@@ -72,12 +89,12 @@ export default function InsightsPage() {
           transition: all 0.2s;
         }
         .ins-filter-btn:hover {
-          border-color: rgba(184,152,63,0.25);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.25);
           color: var(--tqg-text);
         }
         .ins-filter-btn.active {
-          background: rgba(184,152,63,0.12);
-          border-color: rgba(184,152,63,0.35);
+          background: rgb(var(--tqg-gold-rgb) / 0.12);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.35);
           color: var(--tqg-gold-light);
         }
 
@@ -87,57 +104,29 @@ export default function InsightsPage() {
           border-radius: 10px;
           padding: 10px 16px 10px 40px;
           color: var(--tqg-text);
-          font-size: 14px;
-          font-family: 'Inter', sans-serif;
+          font-size: 16px;
+          font-family: var(--font-ui);
           width: 100%;
           max-width: 360px;
           outline: none;
           transition: border-color 0.2s;
         }
         .ins-search:focus {
-          border-color: rgba(184,152,63,0.35);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.35);
         }
         .ins-search::placeholder {
           color: var(--tqg-text-muted);
         }
 
-        .ins-card-featured::before {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
-          height: 2px;
-          background: linear-gradient(90deg, transparent, var(--tqg-gold), transparent);
-        }
-
-        .ins-badge {
-          display: inline-block;
-          font-size: 10px;
-          font-weight: 600;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          padding: 3px 8px;
-          border-radius: 4px;
-        }
-
-        @keyframes ins-fadeIn {
-          from { opacity: 0; transform: translateY(8px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .ins-fade { animation: ins-fadeIn 0.4s ease-out both; }
       `}</style>
 
       {/* ─── HERO ─── */}
-      <section className="pt-32 pb-12 px-6 text-center relative z-10">
-        <p className="text-xs tracking-[0.3em] uppercase mb-4" style={{ color: 'var(--tqg-gold)' }}>
+      <section className="pt-28 pb-10 px-6 text-center relative z-10">
+        <h1 className="tqg-heading text-4xl md:text-5xl mb-4">
           Surah Insights
-        </p>
-        <h1 className="tqg-heading tqg-gold-gradient text-4xl md:text-6xl mb-4" style={{ fontWeight: 400 }}>
-          Discover the Quran
         </h1>
         <p className="text-sm max-w-lg mx-auto" style={{ color: 'var(--tqg-text-muted)' }}>
-          Stories, themes, and lessons behind every surah — written to be understood, not just read.
+          The story and message behind every surah, in plain words.
         </p>
       </section>
 
@@ -148,14 +137,14 @@ export default function InsightsPage() {
             <div className="flex flex-wrap gap-2">
               {([
                 { key: "all", label: "All Surahs" },
-                { key: "featured", label: "Featured" },
+                { key: "featured", label: "Full guides" },
                 { key: "meccan", label: "Meccan" },
                 { key: "medinan", label: "Medinan" },
               ] as const).map((f) => (
                 <button
                   key={f.key}
                   className={`ins-filter-btn ${filter === f.key ? "active" : ""}`}
-                  onClick={() => setFilter(f.key)}
+                  onClick={() => remember(f.key, search)}
                 >
                   {f.label}
                   {f.key === "featured" && ` (${featuredCount})`}
@@ -173,8 +162,9 @@ export default function InsightsPage() {
               <input
                 className="ins-search"
                 placeholder="Search surahs..."
+                aria-label="Search surahs"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => remember(filter, e.target.value)}
               />
             </div>
           </div>
@@ -190,68 +180,26 @@ export default function InsightsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filtered.map((s, i) => {
+              {filtered.map((s) => {
                 const isFeatured = hasFeaturedInsight(s.number);
                 return (
                   <Link
                     key={s.number}
                     href={`/insights/${s.number}`}
-                    className={`tqg-card ins-fade block relative overflow-hidden no-underline ${isFeatured ? "ins-card-featured" : ""}`}
-                    style={{
-                      animationDelay: `${Math.min(i * 30, 600)}ms`,
-                      padding: 20,
-                      cursor: 'pointer',
-                      color: 'inherit',
-                    }}
+                    className="tqg-card flex items-center gap-4 p-5"
+                    style={isFeatured ? { borderColor: 'var(--tqg-gold)' } : undefined}
                   >
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex items-center gap-3">
-                        <span
-                          className="tqg-heading text-lg flex items-center justify-center"
-                          style={{
-                            width: 36,
-                            height: 36,
-                            border: '1px solid rgba(184,152,63,0.2)',
-                            transform: 'rotate(45deg)',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <span style={{ transform: 'rotate(-45deg)', display: 'block', color: 'var(--tqg-gold)', fontSize: 13, fontWeight: 500 }}>
-                            {s.number}
-                          </span>
-                        </span>
-                        <div>
-                          <h3 className="tqg-heading text-base" style={{ fontWeight: 500 }}>
-                            {s.englishName}
-                          </h3>
-                          <p className="text-xs" style={{ color: 'var(--tqg-text-muted)' }}>
-                            {s.englishNameTranslation}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="tqg-arabic text-lg" style={{ color: 'rgba(184,152,63,0.4)' }}>
-                        {s.name}
+                    <span className="text-base text-center shrink-0" style={{ width: 36, color: 'var(--tqg-gold-light)', fontVariantNumeric: 'tabular-nums' }}>
+                      {s.number}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-base" style={{ fontWeight: 500 }}>{s.englishName}</span>
+                      <span className="block text-sm" style={{ color: 'var(--tqg-text-soft)' }}>{s.englishNameTranslation}</span>
+                      <span className="block text-xs mt-1" style={{ color: isFeatured ? 'var(--tqg-gold-light)' : 'var(--tqg-text-muted)' }}>
+                        {isFeatured ? 'Full guide' : s.revelationType} · {s.numberOfAyahs} ayahs
                       </span>
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span
-                        className="ins-badge"
-                        style={{
-                          background: s.revelationType === 'Meccan' ? 'rgba(184,152,63,0.08)' : 'rgba(100,180,130,0.08)',
-                          color: s.revelationType === 'Meccan' ? 'var(--tqg-gold)' : '#64B482',
-                        }}
-                      >
-                        {s.revelationType}
-                      </span>
-                      <span className="ins-badge" style={{ background: 'rgba(255,255,255,0.04)', color: 'var(--tqg-text-muted)' }}>
-                        {s.numberOfAyahs} Ayahs
-                      </span>
-                      {isFeatured && (
-                        <span className="ins-badge" style={{ background: 'rgba(184,152,63,0.12)', color: 'var(--tqg-gold-light)' }}>
-                          ★ Featured
-                        </span>
-                      )}
-                    </div>
+                    </span>
+                    <span className="tqg-arabic text-2xl" style={{ lineHeight: 1.6 }}>{s.name}</span>
                   </Link>
                 );
               })}

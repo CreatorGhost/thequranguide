@@ -2,8 +2,8 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import type { Ayah, QVerse, SurahGroup, VersesGroup, AyahPlayData } from "@/types/quran";
-import { fetchPageArabic, fetchPageTranslation } from "@/lib/api/alquran-cloud";
-import { fetchPageWords, fetchPageIndoPak } from "@/lib/api/quran-com";
+import { fetchPageTranslation } from "@/lib/api/alquran-cloud";
+import { loadPage } from "@/lib/quran-text";
 
 export function useQuranPage(pageNum: number, onPageLoadStart?: () => void, translationLang = "en.sahih") {
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
@@ -16,22 +16,15 @@ export function useQuranPage(pageNum: number, onPageLoadStart?: () => void, tran
     setLoading(true);
     onPageLoadStart?.();
     Promise.all([
-      fetchPageArabic(pageNum),
-      fetchPageWords(pageNum),
-      fetchPageTranslation(pageNum, translationLang),
-      fetchPageIndoPak(pageNum),
+      loadPage(pageNum),
+      // English ships with the text. If another language can't be reached, the Arabic still shows.
+      translationLang === "en.sahih" ? null : fetchPageTranslation(pageNum, translationLang).catch(() => []),
     ])
-      .then(([arabicData, wordsData, transData, indoPakMap]) => {
+      .then(([page, translation]) => {
         if (cancelled) return;
-        // Overlay Indo-Pak text onto ayahs for correct script
-        const ayahsWithIndoPak = arabicData.map((ayah) => {
-          const key = `${ayah.surah.number}:${ayah.numberInSurah}`;
-          const indoPakText = indoPakMap.get(key);
-          return indoPakText ? { ...ayah, text: indoPakText } : ayah;
-        });
-        setAyahs(ayahsWithIndoPak);
-        setVerses(wordsData);
-        setEngTranslations(transData);
+        setAyahs(page.ayahs);
+        setVerses(page.verses);
+        setEngTranslations(translation ?? page.english);
       })
       .catch((err) => {
         if (!cancelled) console.error("Failed to fetch page:", err);

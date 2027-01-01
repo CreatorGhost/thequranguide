@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ThemeButton } from "@/components/ui/ThemeButton";
 
 interface NavbarProps {
   currentPath: string;
@@ -104,7 +105,7 @@ export function Navbar({ currentPath }: NavbarProps) {
             </svg>
             <div className="flex flex-col leading-none">
               <span
-                className="tqg-heading text-sm font-semibold tracking-wide"
+                className="tqg-heading text-lg whitespace-nowrap"
                 style={{ color: "var(--tqg-gold-light)" }}
               >
                 The Quran Guide
@@ -112,7 +113,7 @@ export function Navbar({ currentPath }: NavbarProps) {
               <span
                 className="tqg-arabic text-xs"
                 style={{
-                  color: "var(--tqg-text-muted)",
+                  color: 'var(--tqg-arabic)',
                   lineHeight: "1.4",
                   direction: "rtl",
                 }}
@@ -123,7 +124,7 @@ export function Navbar({ currentPath }: NavbarProps) {
           </Link>
 
           {/* Desktop Nav Links */}
-          <div className="hidden items-center gap-1 md:flex">
+          <div className="hidden items-center lg:flex">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
@@ -132,7 +133,7 @@ export function Navbar({ currentPath }: NavbarProps) {
                 style={{
                   color: isActive(link.href)
                     ? "var(--tqg-gold-light)"
-                    : "var(--tqg-text-muted)",
+                    : "var(--tqg-text-soft)",
                 }}
               >
                 {link.label}
@@ -141,18 +142,19 @@ export function Navbar({ currentPath }: NavbarProps) {
           </div>
 
           {/* Right Side: CTA + Mobile Toggle */}
-          <div className="flex items-center gap-3">
-            <Link
-              href="/read"
-              className="tqg-btn-filled hidden text-sm sm:inline-flex"
-            >
-              Begin Reading
-            </Link>
+          <div className="flex items-center gap-2">
+            <ThemeButton className="tqg-icon-btn" />
+            {/* The wrapper hides it: .tqg-btn-filled sets display and would beat Tailwind's `hidden` */}
+            <div className="hidden sm:block lg:hidden xl:block whitespace-nowrap">
+              <Link href="/read" className="tqg-btn-filled">
+                Begin Reading
+              </Link>
+            </div>
 
             {/* Mobile Hamburger */}
             <button
               type="button"
-              className="inline-flex items-center justify-center rounded-md p-2 md:hidden"
+              className="inline-flex items-center justify-center rounded-md p-2 lg:hidden"
               style={{ color: "var(--tqg-text-muted)" }}
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label={mobileOpen ? "Close menu" : "Open menu"}
@@ -195,10 +197,10 @@ export function Navbar({ currentPath }: NavbarProps) {
       {/* Mobile Dropdown Menu */}
       {mobileOpen && (
         <div
-          className="border-t md:hidden"
+          className="border-t lg:hidden"
           style={{
             borderColor: "var(--tqg-border)",
-            background: "rgba(13, 11, 8, 0.95)",
+            background: "var(--tqg-base)",
           }}
         >
           <div className="space-y-1 px-4 py-3">
@@ -210,7 +212,7 @@ export function Navbar({ currentPath }: NavbarProps) {
                 style={{
                   color: isActive(link.href)
                     ? "var(--tqg-gold-light)"
-                    : "var(--tqg-text-muted)",
+                    : "var(--tqg-text-soft)",
                 }}
                 onClick={() => setMobileOpen(false)}
               >
@@ -219,7 +221,7 @@ export function Navbar({ currentPath }: NavbarProps) {
             ))}
             <Link
               href="/read"
-              className="tqg-btn-filled mt-2 block w-full text-center text-sm"
+              className="tqg-btn-filled mt-2 w-full"
               onClick={() => setMobileOpen(false)}
             >
               Begin Reading

@@ -31,15 +31,17 @@ export function ViewModeToggle({ mode, onChange, showTransliteration, onToggleTr
         <button
           className={`vd-mode-btn ${showTransliteration ? "active" : ""}`}
           onClick={onToggleTransliteration}
-          title="Toggle transliteration"
+          title="Show pronunciation in English letters"
+          aria-label="Show pronunciation in English letters"
+          aria-pressed={showTransliteration}
           style={{
             padding: "6px 10px",
             borderRadius: "10px",
-            fontSize: "11px",
-            border: `1px solid ${showTransliteration ? "rgba(212,180,74,0.25)" : "rgba(212,180,74,0.12)"}`,
+            fontSize: "14px",
+            border: `1px solid ${showTransliteration ? "var(--border-strong)" : "var(--border)"}`,
           }}
         >
-          Aa
+          abc
         </button>
       )}
     </div>

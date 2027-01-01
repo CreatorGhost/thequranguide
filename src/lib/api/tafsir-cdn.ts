@@ -11,9 +11,8 @@ export type TafsirSlug =
   | "en-asbab-al-nuzul-by-al-wahidi";
 
 export interface TafsirEntry {
-  id: number;
-  verse_number: number;
-  verse_key: string;
+  surah: number;
+  ayah: number;
   text: string;
 }
 

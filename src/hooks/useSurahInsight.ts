@@ -10,7 +10,8 @@ import {
 } from "@/lib/api/tafsir-cdn";
 import type { SurahInfo } from "@/types/quran";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// Without a backend the built-in guides are used. Never default to localhost: visitors' browsers would call their own machine
+const API_BASE = process.env.NEXT_PUBLIC_API_URL;
 
 export interface SurahInsightData {
   surahInfo: SurahInfo | null;
@@ -49,9 +50,11 @@ export function useSurahInsight(surahNum: number): SurahInsightData {
       fetchAsbabAlNuzul(surahNum),
     ]);
 
-    const apiPromise = fetch(`${API_BASE}/api/insights/${surahNum}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .catch(() => null);
+    const apiPromise = API_BASE
+      ? fetch(`${API_BASE}/api/insights/${surahNum}`)
+          .then((res) => (res.ok ? res.json() : null))
+          .catch(() => null)
+      : null;
 
     Promise.all([cdnPromise, apiPromise])
       .then(([[ik, an], apiData]) => {
