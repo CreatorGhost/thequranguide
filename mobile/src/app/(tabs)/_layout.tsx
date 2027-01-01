@@ -25,7 +25,7 @@ export default function TabLayout() {
       }}
     >
       {TABS.map(([name, title, icon]) => (
-        <Tabs.Screen key={name} name={name} options={{ title, tabBarIcon: ({ focused }) => <Feather name={icon} size={22} color={focused ? c.gold : c.muted} /> }} />
+        <Tabs.Screen key={name} name={name} options={{ title, tabBarAccessibilityLabel: title, tabBarIcon: ({ focused }) => <Feather name={icon} size={22} color={focused ? c.gold : c.muted} /> }} />
       ))}
     </Tabs>
   );

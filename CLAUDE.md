@@ -71,6 +71,7 @@ npx expo start --port 8081                       # code server
 npx expo run:android                             # build and install on an emulator or phone
 ```
 
+- Locked-screen recitation (`mobile/src/lib/audio.tsx`): call `setActiveForLockScreen` once, then only `updateLockScreenMetadata`. Calling it again for each ayah makes Android stop the new one
 - It shares content with the website through `mobile/metro.config.js`: surah names, juz, insights and duas come from `src/data/`. Import them as `@content/...`.
 - The Quran text ships inside the app, from `data/quran/`.
 - `src/ui/theme.tsx` holds the colours (copied from the website's `theme.css`) and the text styles. `src/lib/settings.tsx` holds everything saved on the phone.
