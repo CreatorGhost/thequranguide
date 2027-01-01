@@ -60,6 +60,10 @@ function Surah({ n, from }: { n: number; from: number }) {
     return () => clearTimeout(t);
   }, [n, at, set]);
 
+  // The only stop button is on this screen, so leaving it stops the recitation
+  const { stop } = audio;
+  useEffect(() => stop, [stop]);
+
   const playingAyah = audio.playing?.surah === n ? audio.playing.ayah : null;
   const reciting = playingAyah !== null && !audio.playing?.word;
   useEffect(() => {
