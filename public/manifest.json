@@ -1,7 +1,7 @@
 {
   "name": "The Quran Guide",
   "short_name": "QuranGuide",
-  "description": "Your AI-powered Quran companion — read, understand, and live the Holy Quran.",
+  "description": "Your Quran companion — read, understand, and live the Holy Quran.",
   "start_url": "/read",
   "display": "standalone",
   "background_color": "#0d0b08",

@@ -39,9 +39,9 @@ function FooterBottom() {
       </p>
       <p
         className="tqg-arabic mt-2 text-sm"
-        style={{ color: "var(--tqg-text-muted)", lineHeight: "1.8" }}
+        style={{ color: 'var(--tqg-arabic)', lineHeight: "1.8" }}
       >
-        رَبَّنَا تَقَبَّلْ مِنَّا إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ
+        رَبَّنَا تَقَبَّلۡ مِنَّا ؕ اِنَّكَ اَنۡتَ السَّمِيۡعُ الۡعَلِيۡمُ
       </p>
     </div>
   );
@@ -57,7 +57,7 @@ function FooterLinkColumn({
   return (
     <div>
       <h4
-        className="tqg-heading mb-4 text-sm font-semibold tracking-wide uppercase"
+        className="mb-4 text-sm font-medium"
         style={{ color: "var(--tqg-gold-light)" }}
       >
         {title}
@@ -108,7 +108,7 @@ export function Footer({ variant = "full" }: FooterProps) {
           {/* Branding column */}
           <div>
             <h3
-              className="tqg-heading text-lg font-semibold"
+              className="tqg-heading text-lg font-medium"
               style={{ color: "var(--tqg-gold-light)" }}
             >
               The Quran Guide
@@ -118,7 +118,7 @@ export function Footer({ variant = "full" }: FooterProps) {
               style={{ color: "var(--tqg-text-muted)" }}
             >
               Your companion for understanding, memorizing, and living the Holy
-              Quran. AI-powered tafsir, word-by-word translation, and beautiful
+              Quran. Surah insights, word-by-word translation, and beautiful
               recitation.
             </p>
           </div>

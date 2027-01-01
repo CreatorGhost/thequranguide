@@ -1,4 +1,3 @@
-// ─── Al Quran Cloud API types ───
 export interface Ayah {
   number: number;
   text: string;
@@ -6,7 +5,6 @@ export interface Ayah {
   juz: number;
   manzil: number;
   page: number;
-  hizbQuarter: number;
   surah: {
     number: number;
     name: string;
@@ -17,28 +15,20 @@ export interface Ayah {
   };
 }
 
-// ─── Quran.com v4 API types ───
+// ─── Checked words, from data/quran ───
 export interface QWord {
   id: number;
   position: number;
-  audio_url: string | null;
   char_type_name: "word" | "end";
-  text_uthmani: string;
-  text_indopak: string;
   text: string;
-  translation: { text: string; language_name: string } | null;
-  transliteration: { text: string; language_name: string } | null;
+  translation: { text: string } | null;
+  transliteration: { text: string } | null;
 }
 
 export interface QVerse {
   id: number;
   verse_number: number;
   verse_key: string;
-  chapter_id: number;
-  hizb_number: number;
-  juz_number: number;
-  manzil_number: number;
-  page_number: number;
   words: QWord[];
 }
 

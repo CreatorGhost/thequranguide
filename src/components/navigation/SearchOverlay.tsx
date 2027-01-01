@@ -2,20 +2,21 @@
 
 import { useState, useEffect, useRef } from "react";
 import type { SurahInfo, JuzInfo } from "@/types/quran";
+import { parseVerse, plain } from "@/lib/utils";
 
 interface SearchOverlayProps {
   surahs: SurahInfo[];
   juzData: JuzInfo[];
   isOpen: boolean;
   onClose: () => void;
-  onNavigate: (page: number) => void;
+  onNavigate: (to: { page?: number; surah?: number; ayah?: number }) => void;
 }
 
 interface SearchResult {
-  type: "surah" | "juz" | "page";
+  type: "surah" | "juz" | "page" | "ayah";
   label: string;
   sublabel: string;
-  page: number;
+  to: { page?: number; surah?: number; ayah?: number };
 }
 
 export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: SearchOverlayProps) {
@@ -49,16 +50,16 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
   if (query.trim()) {
     const q = query.trim().toLowerCase();
 
-    // Page number
-    const pageNum = parseInt(q);
-    if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= 604) {
-      results.push({ type: "page", label: `Page ${pageNum}`, sublabel: "Go to page", page: pageNum });
+    const verse = parseVerse(q);
+    const inSurah = verse && surahs[verse.surah - 1];
+    if (verse && inSurah && verse.ayah >= 1 && verse.ayah <= inSurah.numberOfAyahs) {
+      results.push({ type: "ayah", label: `${inSurah.englishName} ${verse.surah}:${verse.ayah}`, sublabel: "Go to ayah", to: verse });
     }
 
     // Surahs
     for (const s of surahs) {
       if (
-        s.englishName.toLowerCase().includes(q) ||
+        (plain(q) && plain(s.englishName).includes(plain(q))) ||
         s.name.includes(query) ||
         s.englishNameTranslation.toLowerCase().includes(q) ||
         String(s.number) === q
@@ -67,9 +68,14 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
           type: "surah",
           label: `${s.number}. ${s.englishName}`,
           sublabel: `${s.name} - ${s.englishNameTranslation} (${s.numberOfAyahs} ayahs)`,
-          page: s.startPage,
+          to: { surah: s.number },
         });
       }
+    }
+
+    const pageNum = /^\d+$/.test(q) ? Number(q) : NaN;
+    if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= 604) {
+      results.push({ type: "page", label: `Page ${pageNum}`, sublabel: "Go to page", to: { page: pageNum } });
     }
 
     // Juz
@@ -80,7 +86,7 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
           type: "juz",
           label: `Juz ${j.number}`,
           sublabel: `Starts at ${surahName} ${j.startSurah}:${j.startAyah}`,
-          page: j.startPage,
+          to: { surah: j.startSurah, ayah: j.startAyah },
         });
       }
     }
@@ -94,7 +100,7 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
       e.preventDefault();
       setSelectedIdx((prev) => Math.max(prev - 1, 0));
     } else if (e.key === "Enter" && results[selectedIdx]) {
-      onNavigate(results[selectedIdx].page);
+      onNavigate(results[selectedIdx].to);
       onClose();
     } else if (e.key === "Escape") {
       onClose();
@@ -118,7 +124,7 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
           transform: "translateX(-50%)",
           width: "500px",
           maxWidth: "90vw",
-          background: "var(--page-bg, #1E1A13)",
+          background: "var(--page-bg)",
           border: "1px solid var(--border-medium)",
           borderRadius: "16px",
           boxShadow: "0 24px 80px rgba(0,0,0,0.5)",
@@ -134,7 +140,7 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
             <input
               ref={inputRef}
               type="text"
-              placeholder="Search surah, juz, or page number..."
+              placeholder="Surah name, 2:255, juz or page number"
               value={query}
               onChange={(e) => { setQuery(e.target.value); setSelectedIdx(0); }}
               onKeyDown={handleKeyDown}
@@ -143,12 +149,12 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
                 background: "transparent",
                 border: "none",
                 color: "var(--text)",
-                fontSize: "15px",
+                fontSize: "16px",
                 outline: "none",
-                fontFamily: "'EB Garamond', serif",
+                fontFamily: "var(--font-ui)",
               }}
             />
-            <kbd style={{ fontSize: "10px", color: "var(--text-muted)", padding: "2px 6px", border: "1px solid var(--border)", borderRadius: "4px" }}>
+            <kbd style={{ fontSize: "14px", color: "var(--text-muted)", padding: "2px 6px", border: "1px solid var(--border)", borderRadius: "4px" }}>
               ESC
             </kbd>
           </div>
@@ -159,8 +165,8 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
           <div style={{ maxHeight: "300px", overflowY: "auto", padding: "4px 0" }}>
             {results.map((r, i) => (
               <button
-                key={`${r.type}-${r.page}-${i}`}
-                onClick={() => { onNavigate(r.page); onClose(); }}
+                key={`${r.type}-${i}`}
+                onClick={() => { onNavigate(r.to); onClose(); }}
                 className="w-full text-left"
                 style={{
                   display: "flex",
@@ -171,20 +177,20 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
                   cursor: "pointer",
                   border: "none",
                   width: "100%",
-                  fontFamily: "'EB Garamond', serif",
+                  fontFamily: "var(--font-ui)",
                   transition: "background 0.1s",
                 }}
                 onMouseEnter={() => setSelectedIdx(i)}
               >
                 <div>
-                  <div style={{ fontSize: "14px", color: i === selectedIdx ? "var(--accent)" : "var(--text)" }}>
+                  <div style={{ fontSize: "16px", color: i === selectedIdx ? "var(--accent)" : "var(--text)" }}>
                     {r.label}
                   </div>
-                  <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+                  <div style={{ fontSize: "14px", color: "var(--text-muted)" }}>
                     {r.sublabel}
                   </div>
                 </div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "capitalize" }}>
+                <span style={{ fontSize: "14px", color: "var(--text-muted)", textTransform: "capitalize" }}>
                   {r.type}
                 </span>
               </button>
@@ -193,15 +199,15 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
         )}
 
         {query && results.length === 0 && (
-          <div style={{ padding: "24px 20px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px", fontFamily: "'EB Garamond', serif" }}>
+          <div style={{ padding: "24px 20px", textAlign: "center", color: "var(--text-muted)", fontSize: "14px", fontFamily: "var(--font-ui)" }}>
             No results found
           </div>
         )}
 
         {!query && (
-          <div style={{ padding: "16px 20px", color: "var(--text-muted)", fontSize: "12px", fontFamily: "'EB Garamond', serif" }}>
+          <div style={{ padding: "16px 20px", color: "var(--text-muted)", fontSize: "14px", fontFamily: "var(--font-ui)" }}>
             <p>Type a surah name, number, juz, or page to navigate</p>
-            <div className="flex gap-3 mt-2" style={{ fontSize: "11px" }}>
+            <div className="flex gap-3 mt-2" style={{ fontSize: "14px" }}>
               <span>e.g. &ldquo;Baqarah&rdquo; &middot; &ldquo;2&rdquo; &middot; &ldquo;Juz 30&rdquo; &middot; &ldquo;Page 50&rdquo;</span>
             </div>
           </div>

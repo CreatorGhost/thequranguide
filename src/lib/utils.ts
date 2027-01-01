@@ -21,13 +21,23 @@ export function getWordAudioUrl(word: QWord, verseKey: string): string {
 export function getAyahAudioUrl(globalAyahNum: number, reciter = "ar.alafasy"): string {
   const reciterMap: Record<string, string> = {
     "ar.alafasy": "https://cdn.islamic.network/quran/audio/128/ar.alafasy",
-    "ar.abdulbasit": "https://cdn.islamic.network/quran/audio/128/ar.abdulbasitmujawwad",
-    "ar.sudais": "https://cdn.islamic.network/quran/audio/128/ar.abdurrahmaansudais",
+    "ar.abdulbasit": "https://cdn.islamic.network/quran/audio/192/ar.abdulbasitmurattal",
+    "ar.sudais": "https://cdn.islamic.network/quran/audio/192/ar.abdurrahmaansudais",
   };
   const base = reciterMap[reciter] || reciterMap["ar.alafasy"];
   return `${base}/${globalAyahNum}.mp3`;
 }
 
-export const BISMILLAH = "\u0628\u0650\u0633\u0652\u0645\u0650 \u0671\u0644\u0644\u0651\u064E\u0647\u0650 \u0671\u0644\u0631\u0651\u064E\u062D\u0652\u0645\u064E\u0640\u0670\u0646\u0650 \u0671\u0644\u0631\u0651\u064E\u062D\u0650\u064A\u0645\u0650";
+// Indo-Pak text (quran.com, 1:1): the PDMS font misplaces marks on Uthmani-encoded text
+export const BISMILLAH = "بِسۡمِ اللهِ الرَّحۡمٰنِ الرَّحِيۡمِ";
 
 export const TOTAL_PAGES = 604;
+
+/** For matching names however people type them: "yasin", "ya sin" and "Ya-Sin" are the same */
+export const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** "2:255" or "2 255" */
+export function parseVerse(t: string): { surah: number; ayah: number } | null {
+  const m = t.trim().match(/^(\d{1,3})\s*[:\s]\s*(\d{1,3})$/);
+  return m ? { surah: +m[1], ayah: +m[2] } : null;
+}

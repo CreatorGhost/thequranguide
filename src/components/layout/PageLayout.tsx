@@ -15,7 +15,7 @@ export function PageLayout({
   footerVariant,
 }: PageLayoutProps) {
   return (
-    <div className="tqg-page tqg-noise">
+    <div className="tqg-page">
       {/* Central golden glow */}
       <div className="tqg-glow" />
 

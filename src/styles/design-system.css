@@ -3,38 +3,27 @@
 /* ─── Font Face ─── */
 @font-face {
   font-family: 'PDMS Saleem QuranFont';
-  src: url('/fonts/pdms-saleem-quranfont.woff') format('woff'),
+  src: url('/fonts/pdms-saleem-quranfont.woff2') format('woff2'),
        url('/fonts/pdms-saleem-quranfont.ttf') format('truetype');
+  unicode-range: U+0-65F, U+66A-FFFF; /* not the Arabic digits: this font draws them blank, Amiri takes over */
   font-weight: normal;
   font-style: normal;
   font-display: swap;
 }
 
-/* ─── Design Tokens ─── */
+/* ─── Font roles ─── use these, never a font name ───
+   quran:   all Arabic. The font needs Indo-Pak text: it misplaces marks on Uthmani text.
+   heading: page titles, headings, and the English meaning of verses.
+   ui:      everything else. Amiri only catches Arabic inside English commentary. */
 :root {
-  --tqg-gold: #B8983F;
-  --tqg-gold-light: #D4B85A;
-  --tqg-gold-deep: #8B6914;
-  --tqg-gold-pale: #E8D5A0;
-  --tqg-base: #0d0b08;
-  --tqg-surface: #131110;
-  --tqg-surface-2: #1a1714;
-  --tqg-text: #e5e5e5;
-  --tqg-text-muted: #8a8078;
-  --tqg-border: rgba(184, 152, 63, 0.12);
-  --tqg-border-subtle: rgba(255, 255, 255, 0.06);
+  --font-quran: 'PDMS Saleem QuranFont', var(--font-amiri), serif;
+  --font-heading: var(--font-eb-garamond), Georgia, serif;
+  --font-ui: var(--font-inter), var(--font-amiri), system-ui, sans-serif;
 }
+
+/* Colour tokens live in theme.css, one set per theme */
 
 /* ─── Keyframe Animations ─── */
-@keyframes tqg-shimmer {
-  0% {
-    background-position: -200% center;
-  }
-  100% {
-    background-position: 200% center;
-  }
-}
-
 @keyframes tqg-rotate {
   from {
     transform: rotate(0deg);
@@ -59,7 +48,7 @@
 .tqg-page {
   background-color: var(--tqg-base);
   color: var(--tqg-text);
-  font-family: var(--font-inter), 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-ui);
   min-height: 100vh;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
@@ -68,39 +57,29 @@
 
 /* ─── Typography ─── */
 .tqg-heading {
-  font-family: var(--font-eb-garamond), 'EB Garamond', 'Georgia', serif;
+  font-family: var(--font-heading);
+  font-weight: 500;
+}
+
+/* English meaning of a verse */
+.tqg-meaning {
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  line-height: 1.6;
 }
 
 .tqg-arabic {
-  font-family: 'PDMS Saleem QuranFont', var(--font-amiri), 'Amiri', 'Traditional Arabic', serif;
+  font-family: var(--font-quran);
   direction: rtl;
   line-height: 2.0;
+  letter-spacing: 0; /* any tracking pulls joined Arabic letters apart */
+  word-spacing: 0.3em; /* the font's own space is too narrow, words run together */
+  color: var(--tqg-arabic);
 }
 
-.tqg-gold-gradient {
-  background: linear-gradient(135deg, var(--tqg-gold-light), var(--tqg-gold), var(--tqg-gold-deep));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
+.tqg-gold { color: var(--tqg-gold-light); }
 
-.tqg-gold-shimmer {
-  background: linear-gradient(
-    90deg,
-    var(--tqg-gold-deep) 0%,
-    var(--tqg-gold-light) 25%,
-    var(--tqg-gold-pale) 50%,
-    var(--tqg-gold-light) 75%,
-    var(--tqg-gold-deep) 100%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  animation: tqg-shimmer 4s linear infinite;
-}
+h1, h2, h3 { text-wrap: balance; }
 
 /* ─── Buttons ─── */
 .tqg-btn-filled {
@@ -109,10 +88,10 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.625rem 1.5rem;
-  background: linear-gradient(135deg, var(--tqg-gold), var(--tqg-gold-deep));
-  color: var(--tqg-base);
-  font-weight: 600;
-  font-size: 0.875rem;
+  background: var(--tqg-gold-light);
+  color: var(--tqg-on-gold);
+  font-weight: 500;
+  font-size: 1rem;
   border-radius: 0.5rem;
   border: none;
   cursor: pointer;
@@ -121,8 +100,7 @@
 }
 
 .tqg-btn-filled:hover {
-  box-shadow: 0 0 20px rgba(184, 152, 63, 0.3), 0 4px 12px rgba(0, 0, 0, 0.3);
-  transform: translateY(-1px);
+  background: var(--tqg-gold);
 }
 
 .tqg-btn-ghost {
@@ -134,7 +112,7 @@
   background: transparent;
   color: var(--tqg-gold-light);
   font-weight: 500;
-  font-size: 0.875rem;
+  font-size: 1rem;
   border-radius: 0.5rem;
   border: 1px solid var(--tqg-border);
   cursor: pointer;
@@ -143,8 +121,38 @@
 }
 
 .tqg-btn-ghost:hover {
-  background: rgba(184, 152, 63, 0.08);
+  background: rgb(var(--tqg-gold-rgb) / 0.08);
   border-color: var(--tqg-gold);
+}
+
+.tqg-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 0.5rem;
+  color: var(--tqg-text-soft);
+  cursor: pointer;
+}
+
+.tqg-icon-btn:hover {
+  color: var(--tqg-gold-light);
+  background: rgb(var(--tqg-gold-rgb) / 0.1);
+}
+
+/* ─── Focus & motion ─── */
+:where(a, button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--tqg-gold-light);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* ─── Dividers & Lines ─── */
@@ -212,23 +220,8 @@
 }
 
 .tqg-card:hover {
-  border-color: rgba(184, 152, 63, 0.25);
+  border-color: rgb(var(--tqg-gold-rgb) / 0.25);
   background-color: var(--tqg-surface-2);
-}
-
-/* ─── Noise Texture Overlay ─── */
-.tqg-noise::after {
-  content: '';
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 9999;
-  opacity: 0.025;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  background-repeat: repeat;
 }
 
 /* ─── Central Golden Glow ─── */
@@ -240,14 +233,19 @@
   width: 900px;
   height: 900px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(184, 152, 63, 0.04) 0%, transparent 70%);
+  background: radial-gradient(circle, rgb(var(--tqg-gold-rgb) / 0.09) 0%, transparent 70%);
   pointer-events: none;
   z-index: 0;
 }
 
+[data-theme="light"] .tqg-glow,
+[data-theme="sepia"] .tqg-glow {
+  opacity: 0.35;
+}
+
 /* ─── Nav Bar ─── */
 .tqg-nav {
-  background: rgba(13, 11, 8, 0.85);
+  background: color-mix(in srgb, var(--tqg-base) 92%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }

@@ -13,7 +13,7 @@ export function SurahBanner({ surah, showDivider }: SurahBannerProps) {
   return (
     <>
       {showDivider && <div className="vd-surah-divider" />}
-      <div className="vd-surah-banner">
+      <div className="vd-surah-banner" id={`surah-${surah.number}`}>
         <div className="vd-surah-banner-name">{surah.name}</div>
         <div className="vd-surah-banner-info">
           <div className="vd-surah-banner-en">{surah.number}. {surah.englishName}</div>

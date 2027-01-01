@@ -1,73 +1,94 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageLayout } from "@/components/layout/PageLayout";
 import Link from "next/link";
 import { SURAHS } from "@/data/surahs";
+import { arabicOf } from "@/lib/quran-text";
+import { searchVerses, type Hit } from "@/lib/search";
+import { parseVerse, plain } from "@/lib/utils";
 
-interface SearchResult {
-  arabic: string;
-  translation: string;
-  surah: string;
-  ayah: number;
-  surahNumber: number;
+const PAGE = 20;
+const SUGGESTED_QUERIES = ["patience", "charity", "mercy of Allah", "forgiveness", "paradise", "gratitude", "Ramadan", "2:255"];
+
+/** A verse number or surah name goes straight to the reader */
+function shortcuts(q: string): { href: string; label: string }[] {
+  const v = parseVerse(q);
+  const s = v && SURAHS[v.surah - 1];
+  if (v && s) return v.ayah >= 1 && v.ayah <= s.numberOfAyahs ? [{ href: `/read?surah=${v.surah}&ayah=${v.ayah}`, label: `${s.englishName} ${v.surah}:${v.ayah}` }] : [];
+  const name = plain(q.replace(/^\s*surah?\s+/i, ""));
+  if (!name) return [];
+  return SURAHS.filter((x) => String(x.number) === name || (name.length > 2 && plain(x.englishName).includes(name)))
+    .slice(0, 4)
+    .map((x) => ({ href: `/read?surah=${x.number}`, label: `Surah ${x.englishName}` }));
+}
+
+function Highlight({ text, words }: { text: string; words: string[] }) {
+  return text.split(/(\s+)/).map((part, i) => {
+    const w = part.toLowerCase().replace(/[^a-z']/g, "");
+    return w && words.some((x) => w.startsWith(x)) ? <mark key={i} className="search-mark">{part}</mark> : part;
+  });
 }
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
+  const [asked, setAsked] = useState("");
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [shown, setShown] = useState(PAGE);
+  const [arabic, setArabic] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [searched, setSearched] = useState(false);
+  const [error, setError] = useState(false);
 
-  const surahPageMap = useMemo(() => {
-    const map: Record<number, number> = {};
-    for (const s of SURAHS) {
-      map[s.number] = s.startPage;
-    }
-    return map;
-  }, []);
+  // Coming back from a verse returns to the same place in the results, which load after the page does
+  const back = useRef<{ q: string; shown: number; y?: number } | null>(null);
+  const leave = () => sessionStorage.setItem("tqg-search-back", JSON.stringify({ q: asked, shown, y: window.scrollY }));
 
-  const SUGGESTED_QUERIES = [
-    "verses about patience",
-    "what does the Quran say about charity",
-    "mercy of Allah",
-    "stories of prophets",
-    "verses about forgiveness",
-    "paradise in the Quran",
-    "guidance and light",
-    "gratitude and thankfulness",
-  ];
-
-  const handleSearch = async () => {
-    if (!query.trim()) return;
+  const search = async (text: string) => {
+    const q = text.trim();
+    if (!q) return;
+    setQuery(q);
     setLoading(true);
-    setError(null);
-    setSearched(true);
-
+    setError(false);
+    // Keeps the results when you come back from a verse, and lets a search be shared as a link
+    // (not when the page opened with this search: writing history before Next.js is ready breaks Back)
+    if (new URLSearchParams(window.location.search).get("q") !== q) window.history.replaceState(null, "", `/search?q=${encodeURIComponent(q)}`);
     try {
-      const res = await fetch("/api/search", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: query.trim() }),
-      });
-
-      if (!res.ok) {
-        throw new Error(`Server responded with ${res.status}`);
-      }
-
-      const data = await res.json();
-      setResults(Array.isArray(data.results) ? data.results : []);
+      const index = (await import("../../../data/quran/en.json")).default;
+      setHits(searchVerses(index, q, 500).hits);
+      setShown(back.current?.q === q ? back.current.shown : PAGE);
+      setAsked(q);
     } catch {
-      setError("Semantic search requires the backend to be running. Please start the API server and try again.");
-      setResults([]);
+      setError(true);
     } finally {
       setLoading(false);
     }
   };
 
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    const saved = JSON.parse(sessionStorage.getItem("tqg-search-back") ?? "null");
+    sessionStorage.removeItem("tqg-search-back");
+    if (saved && saved.q === q) back.current = saved;
+    if (q) search(q);
+  }, []);
+
+  const visible = hits.slice(0, shown);
+  useEffect(() => {
+    let current = true;
+    arabicOf(hits.slice(0, shown)).then((a) => {
+      if (!current) return;
+      setArabic(a);
+      const y = back.current?.y;
+      if (!back.current || y === undefined || !hits.length) return;
+      back.current.y = undefined;
+      setTimeout(() => window.scrollTo({ top: y, behavior: "instant" }), 50);
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [hits, shown]);
+
+  const jump = asked ? shortcuts(asked) : [];
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") handleSearch();
+    if (e.key === "Enter") search(query);
   };
 
   return (
@@ -76,27 +97,26 @@ export default function SearchPage() {
         .search-input-wrapper {
           position: relative;
           max-width: 640px;
-          margin: 0 auto;
+          margin: 0 auto 32px;
         }
         .search-input {
           width: 100%;
           padding: 16px 56px 16px 24px;
-          background: var(--surface);
-          border: 1px solid rgba(184,152,63,0.15);
+          background: var(--tqg-surface);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.15);
           border-radius: 16px;
-          color: var(--text);
-          font-family: 'EB Garamond', serif;
+          color: var(--tqg-text);
+          font-family: var(--font-ui);
           font-size: 18px;
           outline: none;
           transition: border-color 0.2s, box-shadow 0.2s;
         }
         .search-input::placeholder {
-          color: rgba(138,128,120,0.6);
-          font-style: italic;
+          color: var(--tqg-text-muted);
         }
         .search-input:focus {
-          border-color: rgba(184,152,63,0.4);
-          box-shadow: 0 0 32px rgba(184,152,63,0.08);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.4);
+          box-shadow: 0 0 32px rgb(var(--tqg-gold-rgb) / 0.08);
         }
 
         .search-submit {
@@ -105,9 +125,9 @@ export default function SearchPage() {
           transform: translateY(-50%);
           width: 40px; height: 40px;
           border-radius: 12px;
-          background: linear-gradient(135deg, #B8983F, #9A7B2F);
+          background: var(--tqg-gold-light);
           border: none;
-          color: #0d0b08;
+          color: var(--tqg-on-gold);
           cursor: pointer;
           display: flex;
           align-items: center;
@@ -115,7 +135,7 @@ export default function SearchPage() {
           transition: all 0.2s;
         }
         .search-submit:hover {
-          box-shadow: 0 0 20px rgba(184,152,63,0.3);
+          box-shadow: 0 0 20px rgb(var(--tqg-gold-rgb) / 0.3);
         }
         .search-submit:disabled {
           opacity: 0.4;
@@ -126,41 +146,33 @@ export default function SearchPage() {
           display: inline-block;
           padding: 6px 16px;
           border-radius: 24px;
-          border: 1px solid rgba(184,152,63,0.12);
-          font-size: 13px;
-          color: var(--text-muted);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.12);
+          font-size: 14px;
+          color: var(--tqg-text-muted);
           cursor: pointer;
           transition: all 0.2s;
           background: none;
-          font-family: 'Inter', sans-serif;
+          font-family: var(--font-ui);
         }
         .search-suggestion:hover {
-          border-color: rgba(184,152,63,0.35);
-          color: var(--gold);
-          background: rgba(184,152,63,0.05);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.35);
+          color: var(--tqg-gold-light);
+          background: rgb(var(--tqg-gold-rgb) / 0.05);
         }
 
         .search-result-card {
-          background: var(--surface);
-          border: 1px solid var(--border-subtle);
+          background: var(--tqg-surface);
+          border: 1px solid var(--tqg-border-subtle);
           border-radius: 16px;
           padding: 28px 32px;
           transition: all 0.25s ease-out;
         }
         .search-result-card:hover {
-          border-color: rgba(184,152,63,0.2);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.2);
           box-shadow: 0 8px 32px rgba(0,0,0,0.3);
         }
 
-        .search-error-box {
-          background: rgba(184,152,63,0.04);
-          border: 1px solid rgba(184,152,63,0.12);
-          border-radius: 16px;
-          padding: 32px;
-          text-align: center;
-          max-width: 500px;
-          margin: 0 auto;
-        }
+        .search-mark { background: rgb(var(--tqg-gold-rgb) / 0.22); color: inherit; border-radius: 3px; }
 
         @keyframes search-spin {
           from { transform: rotate(0deg); }
@@ -168,26 +180,21 @@ export default function SearchPage() {
         }
         .search-spinner {
           width: 32px; height: 32px;
-          border: 2px solid rgba(184,152,63,0.1);
-          border-top-color: #D4B85A;
+          border: 2px solid rgb(var(--tqg-gold-rgb) / 0.1);
+          border-top-color: var(--tqg-gold-light);
           border-radius: 50%;
           animation: search-spin 0.8s linear infinite;
         }
       `}</style>
 
       {/* Hero & Search */}
-      <section className="pt-32 pb-12 px-6 text-center relative z-10">
-        <div className="tqg-divider max-w-sm mx-auto mb-6">
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-            <rect x="2" y="2" width="8" height="8" transform="rotate(45 6 6)" stroke="#B8983F" strokeWidth="0.5" opacity="0.3"/>
-          </svg>
-        </div>
+      <section className="pt-28 pb-10 px-6 text-center relative z-10">
 
-        <h1 className="tqg-heading tqg-gold-shimmer text-5xl md:text-7xl mb-4" style={{ fontWeight: 400 }}>
+        <h1 className="tqg-heading text-4xl md:text-5xl mb-4">
           Search the Quran
         </h1>
-        <p className="text-sm md:text-base max-w-lg mx-auto mb-10" style={{ color: '#8a8078' }}>
-          Ask questions in natural language and find relevant verses from the Holy Quran.
+        <p className="text-sm md:text-base max-w-lg mx-auto mb-10" style={{ color: 'var(--tqg-text-muted)' }}>
+          Find verses by word or topic, or go straight to a surah or verse.
         </p>
 
         {/* Search input */}
@@ -195,14 +202,15 @@ export default function SearchPage() {
           <input
             type="text"
             className="search-input"
-            placeholder="What does the Quran say about..."
+            placeholder="patience, Ya-Sin or 2:255"
+            aria-label="Search the Quran"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
           />
           <button
             className="search-submit"
-            onClick={handleSearch}
+            onClick={() => search(query)}
             disabled={loading || !query.trim()}
             aria-label="Search"
           >
@@ -218,15 +226,13 @@ export default function SearchPage() {
         </div>
 
         {/* Suggestion chips */}
-        {!searched && (
+        {!asked && (
           <div className="flex flex-wrap items-center justify-center gap-2 max-w-2xl mx-auto">
             {SUGGESTED_QUERIES.map((sq) => (
               <button
                 key={sq}
                 className="search-suggestion"
-                onClick={() => {
-                  setQuery(sq);
-                }}
+                onClick={() => search(sq)}
               >
                 {sq}
               </button>
@@ -242,87 +248,61 @@ export default function SearchPage() {
           {loading && (
             <div className="text-center py-20">
               <div className="search-spinner mx-auto mb-4" />
-              <p className="text-sm" style={{ color: '#8a8078' }}>Searching the Quran...</p>
+              <p className="text-sm" style={{ color: 'var(--tqg-text-muted)' }}>Searching the Quran...</p>
             </div>
           )}
 
-          {/* Error state */}
           {error && !loading && (
-            <div className="search-error-box">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#B8983F" strokeWidth="1" style={{ margin: '0 auto 16px', opacity: 0.5 }}>
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 8v4M12 16h.01" />
-              </svg>
-              <p className="tqg-heading text-lg mb-2" style={{ color: '#D4B85A', fontWeight: 500 }}>
-                Backend Not Available
-              </p>
-              <p className="text-sm" style={{ color: '#8a8078' }}>
-                {error}
-              </p>
+            <p className="text-sm text-center py-16" style={{ color: 'var(--tqg-text-soft)' }}>
+              The search couldn&apos;t load. Check your connection and try again.
+            </p>
+          )}
+
+          {!loading && jump.length > 0 && (
+            <div className="flex flex-wrap gap-3 mb-8">
+              {jump.map((j) => <Link key={j.href} href={j.href} className="tqg-btn-filled">Open {j.label}</Link>)}
             </div>
           )}
 
           {/* No results state */}
-          {searched && !loading && !error && results.length === 0 && (
+          {asked && !loading && !error && hits.length === 0 && jump.length === 0 && (
             <div className="text-center py-16">
-              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#B8983F" strokeWidth="0.8" style={{ margin: '0 auto 16px', opacity: 0.35 }}>
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--tqg-gold)" strokeWidth="0.8" style={{ margin: '0 auto 16px', opacity: 0.35 }}>
                 <circle cx="11" cy="11" r="8" />
                 <path d="M21 21l-4.35-4.35" />
               </svg>
-              <p className="tqg-heading text-lg mb-2" style={{ color: '#8a8078' }}>
-                No results found
+              <p className="text-lg mb-2" style={{ color: 'var(--tqg-text-muted)' }}>
+                No verses found for “{asked}”
               </p>
-              <p className="text-sm" style={{ color: 'rgba(138,128,120,0.6)' }}>
-                Try a different query or rephrase your question.
+              <p className="text-sm" style={{ color: 'var(--tqg-text-muted)' }}>
+                Try one or two English words, like “mercy” or “ease”.
               </p>
             </div>
           )}
 
           {/* Results */}
-          {results.length > 0 && !loading && (
+          {hits.length > 0 && !loading && (
             <>
-              <p className="text-xs mb-6" style={{ color: '#8a8078' }}>
-                {results.length} result{results.length !== 1 ? "s" : ""} for &ldquo;{query}&rdquo;
+              <p className="text-sm mb-6" style={{ color: 'var(--tqg-text-muted)' }}>
+                {hits.length} verse{hits.length !== 1 ? "s" : ""} for &ldquo;{asked}&rdquo;
               </p>
               <div className="flex flex-col gap-5">
-                {results.map((r, i) => (
-                  <div key={i} className="search-result-card tqg-ornamental">
-                    {/* Arabic text */}
-                    <p className="tqg-arabic text-2xl md:text-3xl mb-4" style={{ color: '#F5E8B0', textAlign: 'right' }}>
-                      {r.arabic}
-                    </p>
-
-                    {/* Divider */}
-                    <div style={{ height: '1px', background: 'rgba(184,152,63,0.08)', margin: '12px 0' }} />
-
-                    {/* Translation */}
-                    <p className="tqg-heading text-base mb-3" style={{ color: '#e5e5e5', fontWeight: 400, lineHeight: 1.7, fontStyle: 'italic' }}>
-                      &ldquo;{r.translation}&rdquo;
-                    </p>
-
-                    {/* Reference + Read link */}
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <p className="text-xs" style={{ color: 'rgba(184,152,63,0.5)', margin: 0 }}>
-                        {r.surah} &middot; {r.surahNumber}:{r.ayah}
-                      </p>
-                      <Link
-                        href={`/read?page=${surahPageMap[r.surahNumber] || 1}`}
-                        className="tqg-btn-ghost"
-                        style={{
-                          padding: '4px 14px', borderRadius: '8px', fontSize: '11px',
-                          textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px',
-                        }}
-                      >
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                          <path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2V3z"/>
-                          <path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7V3z"/>
-                        </svg>
-                        Read in Mushaf
-                      </Link>
-                    </div>
-                  </div>
-                ))}
+                {visible.map((h) => {
+                  const key = `${h.surah}:${h.ayah}`;
+                  return (
+                    <Link key={key} href={`/read?surah=${h.surah}&ayah=${h.ayah}`} onClick={leave} className="search-result-card block">
+                      <p className="text-xs mb-2" style={{ color: 'var(--tqg-gold-light)' }}>{SURAHS[h.surah - 1].englishName} {key}</p>
+                      {arabic[key] && <p className="tqg-arabic text-2xl md:text-3xl mb-3" lang="ar" style={{ textAlign: 'right' }}>{arabic[key]}</p>}
+                      <p className="tqg-meaning"><Highlight text={h.text} words={h.words} /></p>
+                    </Link>
+                  );
+                })}
               </div>
+              {shown < hits.length && (
+                <div className="text-center mt-8">
+                  <button className="tqg-btn-ghost" onClick={() => setShown((n) => n + PAGE)}>Show more</button>
+                </div>
+              )}
             </>
           )}
         </div>

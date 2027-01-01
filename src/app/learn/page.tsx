@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useOpenSection } from "@/hooks/useOpenSection";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -64,50 +65,50 @@ const ROOT_EXAMPLES = [
 /* ─── Grammar tag examples ─── */
 const GRAMMAR_EXAMPLES = [
   {
-    arabic: "بِسْمِ",
+    arabic: "بِسۡمِ",
     breakdown: [
-      { part: "بِ", tag: "Preposition (Harf Jarr)", color: "#6BA3D6" },
-      { part: "ـسْمِ", tag: "Noun (Ism), Genitive (Majroor)", color: "#D4B44A" },
+      { part: "بِ", tag: "Preposition (Harf Jarr)", color: "var(--tqg-blue)" },
+      { part: "ـسۡمِ", tag: "Noun (Ism), Genitive (Majroor)", color: "var(--tqg-gold-light)" },
     ],
     meaning: "In the name of",
   },
   {
-    arabic: "ٱللَّهِ",
+    arabic: "اللهِ",
     breakdown: [
-      { part: "ٱللَّهِ", tag: "Proper Noun (Ism 'Alam), Genitive", color: "#D4B44A" },
+      { part: "اللهِ", tag: "Proper Noun (Ism 'Alam), Genitive", color: "var(--tqg-gold-light)" },
     ],
     meaning: "Allah",
   },
   {
-    arabic: "ٱلرَّحْمَـٰنِ",
+    arabic: "الرَّحۡمٰنِ",
     breakdown: [
-      { part: "ٱلْ", tag: "Definite Article (Lam at-Ta'reef)", color: "#8BC6A0" },
-      { part: "رَّحْمَـٰنِ", tag: "Adjective (Sifah), Genitive, Intensive form (fa'laan)", color: "#D4B44A" },
+      { part: "ال", tag: "Definite Article (Lam at-Ta'reef)", color: "var(--tqg-green)" },
+      { part: "رَّحۡمٰنِ", tag: "Adjective (Sifah), Genitive, Intensive form (fa'laan)", color: "var(--tqg-gold-light)" },
     ],
     meaning: "The Most Gracious",
   },
   {
-    arabic: "ٱلرَّحِيمِ",
+    arabic: "الرَّحِيۡمِ",
     breakdown: [
-      { part: "ٱلْ", tag: "Definite Article (Lam at-Ta'reef)", color: "#8BC6A0" },
-      { part: "رَّحِيمِ", tag: "Adjective (Sifah), Genitive, Intensive form (fa'eel)", color: "#D4B44A" },
+      { part: "ال", tag: "Definite Article (Lam at-Ta'reef)", color: "var(--tqg-green)" },
+      { part: "رَّحِيۡمِ", tag: "Adjective (Sifah), Genitive, Intensive form (fa'eel)", color: "var(--tqg-gold-light)" },
     ],
     meaning: "The Most Merciful",
   },
   {
     arabic: "يَعْلَمُ",
     breakdown: [
-      { part: "يَـ", tag: "Prefix: 3rd person masculine singular", color: "#C97DB6" },
-      { part: "ـعْلَمُ", tag: "Imperfect Verb (Fi'l Mudari'), Indicative (Marfoo')", color: "#E8925B" },
+      { part: "يَـ", tag: "Prefix: 3rd person masculine singular", color: "var(--tqg-pink)" },
+      { part: "ـعْلَمُ", tag: "Imperfect Verb (Fi'l Mudari'), Indicative (Marfoo')", color: "var(--tqg-orange)" },
     ],
     meaning: "He knows",
   },
   {
     arabic: "أَنزَلْنَا",
     breakdown: [
-      { part: "أَ", tag: "Prefix: Form IV (transitive causative)", color: "#C97DB6" },
-      { part: "نزَلْ", tag: "Perfect Verb (Fi'l Maadi), Root: ن-ز-ل", color: "#E8925B" },
-      { part: "نَا", tag: "Suffix: 1st person plural pronoun (We)", color: "#C97DB6" },
+      { part: "أَ", tag: "Prefix: Form IV (transitive causative)", color: "var(--tqg-pink)" },
+      { part: "نزَلْ", tag: "Perfect Verb (Fi'l Maadi), Root: ن-ز-ل", color: "var(--tqg-orange)" },
+      { part: "نَا", tag: "Suffix: 1st person plural pronoun (We)", color: "var(--tqg-pink)" },
     ],
     meaning: "We sent down",
   },
@@ -201,7 +202,7 @@ function getDueCards(sm2: SM2Data): number[] {
 }
 
 export default function LearnPage() {
-  const [activeSection, setActiveSection] = useState<"root" | "vocab" | "grammar" | null>(null);
+  const { open: activeSection, show, close } = useOpenSection();
   const [selectedRoot, setSelectedRoot] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [progress, setProgress] = useState<VocabProgress>({});
@@ -269,18 +270,18 @@ export default function LearnPage() {
           overflow: hidden;
         }
         .learn-card:hover {
-          border-color: rgba(184,152,63,0.2);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.2);
           transform: translateY(-2px);
-          box-shadow: 0 8px 32px rgba(0,0,0,0.3), 0 0 0 1px rgba(184,152,63,0.08);
+          box-shadow: 0 8px 32px rgba(0,0,0,0.3), 0 0 0 1px rgb(var(--tqg-gold-rgb) / 0.08);
         }
         .learn-card-active {
-          border-color: rgba(184,152,63,0.3) !important;
-          box-shadow: 0 0 32px rgba(184,152,63,0.1);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.3) !important;
+          box-shadow: 0 0 32px rgb(var(--tqg-gold-rgb) / 0.1);
         }
 
         .learn-diamond {
           width: 40px; height: 40px;
-          border: 1px solid rgba(184,152,63,0.2);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.2);
           transform: rotate(45deg);
           display: flex;
           align-items: center;
@@ -289,7 +290,7 @@ export default function LearnPage() {
           transition: border-color 0.2s ease;
         }
         .learn-diamond > * { transform: rotate(-45deg); }
-        .learn-card:hover .learn-diamond { border-color: rgba(184,152,63,0.4); }
+        .learn-card:hover .learn-diamond { border-color: rgb(var(--tqg-gold-rgb) / 0.4); }
 
         /* Flashcard flip */
         .flashcard-container { perspective: 800px; }
@@ -314,12 +315,12 @@ export default function LearnPage() {
           padding: 32px;
         }
         .flashcard-front {
-          background: linear-gradient(160deg, var(--tqg-surface) 0%, rgba(26,23,20,1) 100%);
-          border: 1px solid rgba(184,152,63,0.15);
+          background: linear-gradient(160deg, var(--tqg-surface) 0%, var(--tqg-surface-2) 100%);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.15);
         }
         .flashcard-back {
-          background: linear-gradient(160deg, rgba(26,23,20,1) 0%, var(--tqg-surface) 100%);
-          border: 1px solid rgba(184,152,63,0.2);
+          background: linear-gradient(160deg, var(--tqg-surface-2) 0%, var(--tqg-surface) 100%);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.2);
           transform: rotateY(180deg);
         }
 
@@ -327,81 +328,68 @@ export default function LearnPage() {
           display: inline-block;
           padding: 2px 10px;
           border-radius: 12px;
-          font-size: 11px;
-          font-family: var(--font-inter), 'Inter', sans-serif;
+          font-size: 14px;
+          font-family: var(--font-ui);
           font-weight: 500;
-          letter-spacing: 0.02em;
         }
 
         .grammar-word-card {
-          background: rgba(184,152,63,0.03);
-          border: 1px solid rgba(184,152,63,0.10);
+          background: rgb(var(--tqg-gold-rgb) / 0.03);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.10);
           border-radius: 12px;
           padding: 20px 24px;
           transition: all 0.2s;
         }
         .grammar-word-card:hover {
-          border-color: rgba(184,152,63,0.2);
-          background: rgba(184,152,63,0.05);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.2);
+          background: rgb(var(--tqg-gold-rgb) / 0.05);
         }
 
         .root-chip {
           display: inline-flex; align-items: center; gap: 6px;
           padding: 6px 16px;
-          border: 1px solid rgba(184,152,63,0.15);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.15);
           border-radius: 24px;
           cursor: pointer;
           transition: all 0.2s;
-          font-family: var(--font-inter), 'Inter', sans-serif;
-          font-size: 13px;
+          font-family: var(--font-ui);
+          font-size: 14px;
         }
-        .root-chip:hover { border-color: rgba(184,152,63,0.35); background: rgba(184,152,63,0.06); }
+        .root-chip:hover { border-color: rgb(var(--tqg-gold-rgb) / 0.35); background: rgb(var(--tqg-gold-rgb) / 0.06); }
         .root-chip.active {
-          border-color: rgba(184,152,63,0.5);
-          background: rgba(184,152,63,0.1);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.5);
+          background: rgb(var(--tqg-gold-rgb) / 0.1);
         }
 
         .progress-bar-bg {
           height: 4px;
-          background: rgba(184,152,63,0.1);
+          background: rgb(var(--tqg-gold-rgb) / 0.1);
           border-radius: 2px;
           overflow: hidden;
         }
         .progress-bar-fill {
           height: 100%;
-          background: linear-gradient(90deg, #8B6914, #D4B85A);
+          background: linear-gradient(90deg, var(--tqg-gold-deep), var(--tqg-gold-light));
           border-radius: 2px;
           transition: width 0.3s ease;
         }
       `}</style>
 
-      <div className="tqg-page tqg-noise">
+      <div className="tqg-page">
         <div className="tqg-glow" />
         <Navbar currentPath="/learn" />
 
         {/* ═══ HERO ═══ */}
+        {!activeSection && (
         <section className="pt-32 pb-16 px-6 text-center relative z-10">
-          <div className="tqg-divider max-w-sm mx-auto mb-6" style={{ justifyContent: 'center', gap: '16px' }}>
-            <div className="tqg-line" style={{ background: 'linear-gradient(90deg, transparent, rgba(184,152,63,0.18))' }} />
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-              <rect x="2" y="2" width="8" height="8" transform="rotate(45 6 6)" stroke="#B8983F" strokeWidth="0.5" opacity="0.3"/>
-            </svg>
-            <div className="tqg-line" style={{ background: 'linear-gradient(90deg, rgba(184,152,63,0.18), transparent)' }} />
-          </div>
-          <h1 className="tqg-heading tqg-gold-shimmer text-5xl md:text-7xl mb-4" style={{ fontWeight: 400 }}>
+          <h1 className="tqg-heading text-4xl md:text-5xl mb-4">
             Learn Arabic
           </h1>
           <p className="text-sm md:text-base max-w-lg mx-auto mb-6" style={{ color: 'var(--tqg-text-muted)' }}>
             Understand the language of the Quran through root analysis, vocabulary building, and grammatical insight.
           </p>
-          <div className="tqg-divider max-w-xs mx-auto" style={{ justifyContent: 'center', gap: '16px' }}>
-            <div className="tqg-line" style={{ background: 'linear-gradient(90deg, transparent, rgba(184,152,63,0.18))' }} />
-            <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
-              <rect x="1" y="1" width="6" height="6" transform="rotate(45 4 4)" stroke="#B8983F" strokeWidth="0.5" opacity="0.25"/>
-            </svg>
-            <div className="tqg-line" style={{ background: 'linear-gradient(90deg, rgba(184,152,63,0.18), transparent)' }} />
-          </div>
         </section>
+        )}
 
         {/* ═══ SECTION CARDS ═══ */}
         {!activeSection && (
@@ -409,60 +397,60 @@ export default function LearnPage() {
             <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
 
               {/* Root Word Analysis */}
-              <div className="learn-card p-8" onClick={() => setActiveSection("root")}>
+              <div role="button" tabIndex={0} className="learn-card p-8" onClick={() => show("root")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}>
                 <div className="learn-diamond mb-6">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B8983F" strokeWidth="1.5">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--tqg-gold)" strokeWidth="1.5">
                     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
                     <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
                     <path d="M8 7h8M8 11h6"/>
                   </svg>
                 </div>
-                <h3 className="tqg-heading text-2xl mb-3" style={{ fontWeight: 500 }}>Root Word Analysis</h3>
+                <h3 className="tqg-heading text-2xl mb-3">Root Word Analysis</h3>
                 <p className="text-sm leading-relaxed mb-6" style={{ color: 'var(--tqg-text-muted)' }}>
                   Explore how Arabic words derive from three-letter roots. See the morphological patterns that connect related words across the Quran.
                 </p>
-                <div style={{ background: 'rgba(184,152,63,0.04)', borderRadius: '10px', padding: '16px', textAlign: 'center' }}>
-                  <p className="tqg-arabic text-2xl mb-2" style={{ color: '#B8983F' }}>ك - ت - ب</p>
+                <div style={{ background: 'rgb(var(--tqg-gold-rgb) / 0.04)', borderRadius: '10px', padding: '16px', textAlign: 'center' }}>
+                  <p className="tqg-arabic text-2xl mb-2" style={{ color: 'var(--tqg-arabic)' }}>ك - ت - ب</p>
                   <p className="text-xs" style={{ color: 'var(--tqg-text-muted)' }}>Root: &quot;to write&quot; &rarr; book, writer, written, library...</p>
                 </div>
               </div>
 
               {/* Vocabulary Flashcards */}
-              <div className="learn-card p-8" onClick={() => setActiveSection("vocab")}>
+              <div role="button" tabIndex={0} className="learn-card p-8" onClick={() => show("vocab")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}>
                 <div className="learn-diamond mb-6">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B8983F" strokeWidth="1.5">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--tqg-gold)" strokeWidth="1.5">
                     <rect x="2" y="4" width="20" height="16" rx="2"/>
                     <path d="M12 4v16M2 12h20"/>
                   </svg>
                 </div>
-                <h3 className="tqg-heading text-2xl mb-3" style={{ fontWeight: 500 }}>Vocabulary Flashcards</h3>
+                <h3 className="tqg-heading text-2xl mb-3">Vocabulary Flashcards</h3>
                 <p className="text-sm leading-relaxed mb-6" style={{ color: 'var(--tqg-text-muted)' }}>
                   Build your Quranic vocabulary one word at a time. Interactive flashcards with Arabic, transliteration, and meaning. Progress is saved locally.
                 </p>
-                <div style={{ background: 'rgba(184,152,63,0.04)', borderRadius: '10px', padding: '16px', textAlign: 'center' }}>
-                  <p className="tqg-arabic text-xl mb-1" style={{ color: '#D4B85A' }}>رَحْمَةٌ</p>
+                <div style={{ background: 'rgb(var(--tqg-gold-rgb) / 0.04)', borderRadius: '10px', padding: '16px', textAlign: 'center' }}>
+                  <p className="tqg-arabic text-xl mb-1" style={{ color: 'var(--tqg-gold-light)' }}>رَحْمَةٌ</p>
                   <p className="text-xs" style={{ color: 'var(--tqg-text-muted)' }}>Tap to flip &middot; {FLASHCARDS.length} words</p>
                 </div>
               </div>
 
               {/* Grammar Tags */}
-              <div className="learn-card p-8" onClick={() => setActiveSection("grammar")}>
+              <div role="button" tabIndex={0} className="learn-card p-8" onClick={() => show("grammar")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}>
                 <div className="learn-diamond mb-6">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B8983F" strokeWidth="1.5">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--tqg-gold)" strokeWidth="1.5">
                     <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44"/>
                     <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44"/>
                     <path d="M5.5 8H12M12 8h6.5"/>
                   </svg>
                 </div>
-                <h3 className="tqg-heading text-2xl mb-3" style={{ fontWeight: 500 }}>Grammar Tags</h3>
+                <h3 className="tqg-heading text-2xl mb-3">Grammar Tags</h3>
                 <p className="text-sm leading-relaxed mb-6" style={{ color: 'var(--tqg-text-muted)' }}>
                   See Arabic words broken down with grammatical analysis: nouns, verbs, particles, case markers, and morphological forms.
                 </p>
-                <div style={{ background: 'rgba(184,152,63,0.04)', borderRadius: '10px', padding: '16px', textAlign: 'center' }}>
+                <div style={{ background: 'rgb(var(--tqg-gold-rgb) / 0.04)', borderRadius: '10px', padding: '16px', textAlign: 'center' }}>
                   <div className="flex items-center justify-center gap-2 flex-wrap">
-                    <span className="learn-tag" style={{ background: 'rgba(107,163,214,0.12)', color: '#6BA3D6' }}>Harf</span>
-                    <span className="learn-tag" style={{ background: 'rgba(212,180,74,0.12)', color: '#D4B44A' }}>Ism</span>
-                    <span className="learn-tag" style={{ background: 'rgba(232,146,91,0.12)', color: '#E8925B' }}>Fi&apos;l</span>
+                    <span className="learn-tag" style={{ background: 'rgba(107,163,214,0.12)', color: 'var(--tqg-blue)' }}>Harf</span>
+                    <span className="learn-tag" style={{ background: 'rgb(var(--tqg-gold-rgb) / 0.12)', color: 'var(--tqg-gold-light)' }}>Ism</span>
+                    <span className="learn-tag" style={{ background: 'rgba(232,146,91,0.12)', color: 'var(--tqg-orange)' }}>Fi&apos;l</span>
                   </div>
                 </div>
               </div>
@@ -472,16 +460,16 @@ export default function LearnPage() {
 
         {/* ═══ ROOT WORD ANALYSIS SECTION ═══ */}
         {activeSection === "root" && (
-          <section className="px-6 pb-32 relative z-10">
+          <section className="px-6 pt-28 pb-32 relative z-10">
             <div className="max-w-4xl mx-auto">
               <button
                 className="tqg-btn-ghost px-5 py-2 rounded-lg text-sm mb-10"
-                onClick={() => setActiveSection(null)}
+                onClick={close}
               >
                 &larr; Back to sections
               </button>
 
-              <h2 className="tqg-heading tqg-gold-gradient text-3xl md:text-4xl mb-3" style={{ fontWeight: 400 }}>
+              <h2 className="tqg-heading text-3xl tqg-gold mb-3">
                 Root Word Analysis
               </h2>
               <p className="text-sm mb-8" style={{ color: 'var(--tqg-text-muted)' }}>
@@ -496,10 +484,10 @@ export default function LearnPage() {
                     className={`root-chip ${selectedRoot === i ? "active" : ""}`}
                     onClick={() => setSelectedRoot(i)}
                   >
-                    <span className="tqg-arabic" style={{ fontSize: '16px', color: selectedRoot === i ? '#D4B85A' : '#B8983F', lineHeight: 1 }}>
+                    <span className="tqg-arabic" style={{ fontSize: '16px', color: selectedRoot === i ? 'var(--tqg-gold-light)' : 'var(--tqg-gold)', lineHeight: 1 }}>
                       {r.root.split('-').join(' ')}
                     </span>
-                    <span style={{ color: selectedRoot === i ? '#D4B85A' : 'var(--tqg-text-muted)' }}>
+                    <span style={{ color: selectedRoot === i ? 'var(--tqg-gold-light)' : 'var(--tqg-text-muted)' }}>
                       {r.meaning}
                     </span>
                   </button>
@@ -510,14 +498,14 @@ export default function LearnPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {ROOT_EXAMPLES[selectedRoot].derived.map((d, i) => (
                   <div key={i} className="grammar-word-card">
-                    <p className="tqg-arabic text-3xl mb-2" style={{ color: '#F5E8B0', textAlign: 'center' }}>{d.word}</p>
-                    <p className="tqg-heading text-base text-center mb-1" style={{ color: 'var(--tqg-text)', fontWeight: 500 }}>{d.meaning}</p>
+                    <p className="tqg-arabic text-3xl mb-2" style={{ color: 'var(--tqg-arabic)', textAlign: 'center' }}>{d.word}</p>
+                    <p className="text-base text-center mb-1" style={{ color: 'var(--tqg-text)', fontWeight: 500 }}>{d.meaning}</p>
                     <p className="text-xs text-center" style={{ color: 'var(--tqg-text-muted)' }}>{d.form}</p>
                   </div>
                 ))}
               </div>
 
-              <div className="mt-10 text-center" style={{ background: 'rgba(184,152,63,0.04)', borderRadius: '12px', padding: '20px', border: '1px solid rgba(184,152,63,0.08)' }}>
+              <div className="mt-10 text-center" style={{ background: 'rgb(var(--tqg-gold-rgb) / 0.04)', borderRadius: '12px', padding: '20px', border: '1px solid rgb(var(--tqg-gold-rgb) / 0.08)' }}>
                 <p className="text-sm" style={{ color: 'var(--tqg-text-muted)' }}>
                   QUL Morphology integration coming soon. This will provide complete root analysis for every word in the Quran.
                 </p>
@@ -528,30 +516,29 @@ export default function LearnPage() {
 
         {/* ═══ VOCABULARY FLASHCARDS SECTION ═══ */}
         {activeSection === "vocab" && (
-          <section className="px-6 pb-32 relative z-10">
+          <section className="px-6 pt-28 pb-32 relative z-10">
             <div className="max-w-2xl mx-auto">
               <button
                 className="tqg-btn-ghost px-5 py-2 rounded-lg text-sm mb-10"
-                onClick={() => setActiveSection(null)}
+                onClick={close}
               >
                 &larr; Back to sections
               </button>
 
               <div className="flex items-center gap-4 mb-3 flex-wrap">
-                <h2 className="tqg-heading tqg-gold-gradient text-3xl md:text-4xl" style={{ fontWeight: 400 }}>
+                <h2 className="tqg-heading text-3xl tqg-gold">
                   Vocabulary Flashcards
                 </h2>
                 {dueCount > 0 && (
                   <span style={{
-                    background: 'rgba(184,152,63,0.12)',
-                    color: '#D4B85A',
+                    background: 'rgb(var(--tqg-gold-rgb) / 0.12)',
+                    color: 'var(--tqg-gold-light)',
                     padding: '3px 12px',
                     borderRadius: '12px',
-                    fontSize: '12px',
-                    fontFamily: "var(--font-inter), 'Inter', sans-serif",
-                    fontWeight: 600,
-                    letterSpacing: '0.03em',
-                    border: '1px solid rgba(184,152,63,0.2)',
+                    fontSize: '14px',
+                    fontFamily: "var(--font-ui)",
+                    fontWeight: 500,
+                    border: '1px solid rgb(var(--tqg-gold-rgb) / 0.2)',
                   }}>
                     {dueCount} due
                   </span>
@@ -565,7 +552,7 @@ export default function LearnPage() {
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs" style={{ color: 'var(--tqg-text-muted)' }}>Progress</span>
-                  <span className="text-xs" style={{ color: '#D4B85A' }}>{knownCount} / {FLASHCARDS.length} known</span>
+                  <span className="text-xs" style={{ color: 'var(--tqg-gold-light)' }}>{knownCount} / {FLASHCARDS.length} known</span>
                 </div>
                 <div className="progress-bar-bg">
                   <div className="progress-bar-fill" style={{ width: `${(knownCount / FLASHCARDS.length) * 100}%` }} />
@@ -580,38 +567,38 @@ export default function LearnPage() {
                     {(() => {
                       const data = sm2Data[FLASHCARDS[cardIdx].arabic];
                       const isDue = !data || data.nextReview <= Date.now();
-                      if (isDue) return <span style={{ color: '#D4B85A' }}>Due now</span>;
+                      if (isDue) return <span style={{ color: 'var(--tqg-gold-light)' }}>Due now</span>;
                       const daysLeft = Math.ceil((data.nextReview - Date.now()) / (24 * 60 * 60 * 1000));
-                      return <span style={{ color: '#8BC6A0' }}>Next review in {daysLeft}d</span>;
+                      return <span style={{ color: 'var(--tqg-green)' }}>Next review in {daysLeft}d</span>;
                     })()}
                   </span>
                 )}
               </p>
 
               {/* Flashcard */}
-              <div className="flashcard-container" onClick={() => setFlipped(!flipped)}>
+              <div role="button" tabIndex={0} className="flashcard-container" onClick={() => setFlipped(!flipped)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}>
                 <div className={`flashcard-inner ${flipped ? "flipped" : ""}`}>
                   {/* Front */}
                   <div className="flashcard-front">
-                    <p className="tqg-arabic text-6xl md:text-7xl mb-4" style={{ color: '#F5E8B0' }}>
+                    <p className="tqg-arabic text-6xl md:text-7xl mb-4" style={{ color: 'var(--tqg-arabic)' }}>
                       {FLASHCARDS[cardIdx].arabic}
                     </p>
-                    <p className="text-sm" style={{ color: 'var(--tqg-text-muted)', fontStyle: 'italic' }}>
+                    <p className="text-sm" style={{ color: 'var(--tqg-text-muted)' }}>
                       Tap to reveal
                     </p>
                   </div>
                   {/* Back */}
                   <div className="flashcard-back">
-                    <p className="tqg-arabic text-5xl md:text-6xl mb-4" style={{ color: '#F5E8B0' }}>
+                    <p className="tqg-arabic text-5xl md:text-6xl mb-4" style={{ color: 'var(--tqg-arabic)' }}>
                       {FLASHCARDS[cardIdx].arabic}
                     </p>
-                    <p className="tqg-heading text-2xl mb-2" style={{ color: '#D4B85A', fontWeight: 500 }}>
+                    <p className="text-2xl mb-2" style={{ color: 'var(--tqg-gold-light)', fontWeight: 500 }}>
                       {FLASHCARDS[cardIdx].meaning}
                     </p>
-                    <p className="text-sm mb-1" style={{ color: 'var(--tqg-text-muted)', fontStyle: 'italic' }}>
+                    <p className="text-sm mb-1" style={{ color: 'var(--tqg-text-muted)' }}>
                       {FLASHCARDS[cardIdx].transliteration}
                     </p>
-                    <p className="text-xs" style={{ color: 'rgba(184,152,63,0.4)' }}>
+                    <p className="text-xs" style={{ color: 'var(--tqg-text-muted)' }}>
                       Root: {FLASHCARDS[cardIdx].root}
                     </p>
                   </div>
@@ -622,10 +609,10 @@ export default function LearnPage() {
               {flipped ? (
                 <div className="flex items-center justify-center gap-3 mt-8">
                   {[
-                    { label: 'Again', quality: 0, bg: 'rgba(220,80,80,0.12)', border: 'rgba(220,80,80,0.35)', color: '#DC5050' },
-                    { label: 'Hard', quality: 2, bg: 'rgba(224,160,60,0.12)', border: 'rgba(224,160,60,0.35)', color: '#E0A03C' },
-                    { label: 'Good', quality: 3, bg: 'rgba(184,152,63,0.12)', border: 'rgba(184,152,63,0.35)', color: '#D4B85A' },
-                    { label: 'Easy', quality: 5, bg: 'rgba(100,180,120,0.12)', border: 'rgba(100,180,120,0.35)', color: '#64B478' },
+                    { label: 'Again', quality: 0, bg: 'rgba(220,80,80,0.12)', border: 'rgba(220,80,80,0.35)', color: 'var(--tqg-red)' },
+                    { label: 'Hard', quality: 2, bg: 'rgba(224,160,60,0.12)', border: 'rgba(224,160,60,0.35)', color: 'var(--tqg-orange)' },
+                    { label: 'Good', quality: 3, bg: 'rgb(var(--tqg-gold-rgb) / 0.12)', border: 'rgb(var(--tqg-gold-rgb) / 0.35)', color: 'var(--tqg-gold-light)' },
+                    { label: 'Easy', quality: 5, bg: 'rgba(100,180,120,0.12)', border: 'rgba(100,180,120,0.35)', color: 'var(--tqg-green)' },
                   ].map((btn) => (
                     <button
                       key={btn.label}
@@ -634,10 +621,9 @@ export default function LearnPage() {
                         background: btn.bg,
                         border: `1px solid ${btn.border}`,
                         color: btn.color,
-                        fontFamily: "var(--font-inter), 'Inter', sans-serif",
-                        fontWeight: 600,
-                        fontSize: '13px',
-                        letterSpacing: '0.03em',
+                        fontFamily: "var(--font-ui)",
+                        fontWeight: 500,
+                        fontSize: '14px',
                         padding: '8px 18px',
                         borderRadius: '12px',
                         cursor: 'pointer',
@@ -675,12 +661,12 @@ export default function LearnPage() {
                       style={{
                         width: '8px', height: '8px', borderRadius: '50%', border: 'none', cursor: 'pointer',
                         background: posIdx === orderPos
-                          ? '#D4B85A'
+                          ? 'var(--tqg-gold-light)'
                           : isDue
                             ? 'rgba(220,80,80,0.4)'
                             : data && data.repetitions > 0
                               ? 'rgba(139,198,160,0.5)'
-                              : 'rgba(184,152,63,0.15)',
+                              : 'rgb(var(--tqg-gold-rgb) / 0.15)',
                         transition: 'all 0.2s',
                       }}
                       aria-label={`Go to card ${posIdx + 1}`}
@@ -694,16 +680,16 @@ export default function LearnPage() {
 
         {/* ═══ GRAMMAR TAGS SECTION ═══ */}
         {activeSection === "grammar" && (
-          <section className="px-6 pb-32 relative z-10">
+          <section className="px-6 pt-28 pb-32 relative z-10">
             <div className="max-w-4xl mx-auto">
               <button
                 className="tqg-btn-ghost px-5 py-2 rounded-lg text-sm mb-10"
-                onClick={() => setActiveSection(null)}
+                onClick={close}
               >
                 &larr; Back to sections
               </button>
 
-              <h2 className="tqg-heading tqg-gold-gradient text-3xl md:text-4xl mb-3" style={{ fontWeight: 400 }}>
+              <h2 className="tqg-heading text-3xl tqg-gold mb-3">
                 Grammar Tags
               </h2>
               <p className="text-sm mb-4" style={{ color: 'var(--tqg-text-muted)' }}>
@@ -713,23 +699,23 @@ export default function LearnPage() {
               {/* Legend */}
               <div className="flex flex-wrap gap-3 mb-10">
                 <div className="flex items-center gap-2">
-                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#D4B44A' }} />
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--tqg-gold-light)' }} />
                   <span className="text-xs" style={{ color: 'var(--tqg-text-muted)' }}>Ism (Noun)</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#E8925B' }} />
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--tqg-orange)' }} />
                   <span className="text-xs" style={{ color: 'var(--tqg-text-muted)' }}>Fi&apos;l (Verb)</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#6BA3D6' }} />
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--tqg-blue)' }} />
                   <span className="text-xs" style={{ color: 'var(--tqg-text-muted)' }}>Harf (Particle)</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#8BC6A0' }} />
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--tqg-green)' }} />
                   <span className="text-xs" style={{ color: 'var(--tqg-text-muted)' }}>Definite Article</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#C97DB6' }} />
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--tqg-pink)' }} />
                   <span className="text-xs" style={{ color: 'var(--tqg-text-muted)' }}>Affix / Pronoun</span>
                 </div>
               </div>
@@ -741,8 +727,8 @@ export default function LearnPage() {
                     <div className="flex flex-col md:flex-row md:items-center gap-4 md:gap-8">
                       {/* Arabic word */}
                       <div className="text-center md:text-right" style={{ minWidth: '140px' }}>
-                        <p className="tqg-arabic text-4xl" style={{ color: '#F5E8B0' }}>{ex.arabic}</p>
-                        <p className="tqg-heading text-sm mt-1" style={{ color: 'var(--tqg-text-muted)', fontStyle: 'italic' }}>{ex.meaning}</p>
+                        <p className="tqg-arabic text-4xl" style={{ color: 'var(--tqg-arabic)' }}>{ex.arabic}</p>
+                        <p className="text-sm mt-1" style={{ color: 'var(--tqg-text-muted)' }}>{ex.meaning}</p>
                       </div>
 
                       {/* Breakdown */}
@@ -760,7 +746,7 @@ export default function LearnPage() {
                                 <span
                                   className="learn-tag"
                                   style={{
-                                    background: `${b.color}18`,
+                                    background: `color-mix(in srgb, ${b.color} 12%, transparent)`,
                                     color: b.color,
                                   }}
                                 >
@@ -783,20 +769,13 @@ export default function LearnPage() {
         {!activeSection && (
           <section className="px-6 pb-16 relative z-10">
             <div className="max-w-md mx-auto text-center">
-              <div className="tqg-divider max-w-xs mx-auto mb-8" style={{ justifyContent: 'center', gap: '16px' }}>
-                <div className="tqg-line" style={{ background: 'linear-gradient(90deg, transparent, rgba(184,152,63,0.18))' }} />
-                <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
-                  <rect x="1" y="1" width="6" height="6" transform="rotate(45 4 4)" stroke="#B8983F" strokeWidth="0.5" opacity="0.25"/>
-                </svg>
-                <div className="tqg-line" style={{ background: 'linear-gradient(90deg, rgba(184,152,63,0.18), transparent)' }} />
-              </div>
-              <h3 className="tqg-heading text-2xl mb-3" style={{ fontWeight: 400, color: 'var(--tqg-text)' }}>
-                Test Your <span className="tqg-gold-gradient">Knowledge</span>
+              <h3 className="tqg-heading text-2xl mb-3" style={{ color: 'var(--tqg-text)' }}>
+                Test Your <span className="tqg-gold">Knowledge</span>
               </h3>
               <p className="text-sm mb-6" style={{ color: 'var(--tqg-text-muted)' }}>
                 Practice what you&apos;ve learned with interactive quizzes on Quranic vocabulary, surahs, and ayahs.
               </p>
-              <Link href="/quiz" className="tqg-btn-filled px-8 py-3 rounded-xl text-sm inline-block">
+              <Link href="/quiz" className="tqg-btn-filled px-8 py-3">
                 Take a Quiz
               </Link>
             </div>

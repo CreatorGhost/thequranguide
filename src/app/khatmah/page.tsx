@@ -1,22 +1,16 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { loadKhatmah, localDay, saveKhatmah, type KhatmahData } from "@/lib/khatmah";
 import { JUZ } from "@/data/juz";
 import { SURAHS } from "@/data/surahs";
 import { PageLayout } from "@/components/layout/PageLayout";
 import Link from "next/link";
 
 const TOTAL_PAGES = 604;
-const STORAGE_KEY = "tqg-khatmah";
 const RAMADAN_STORAGE_KEY = "tqg-ramadan-progress";
 
 type TabMode = "progress" | "ramadan";
-
-interface KhatmahData {
-  pagesRead: number[];        // page numbers that have been read
-  dailyGoal: number;          // pages per day
-  readDates: string[];        // ISO date strings "YYYY-MM-DD"
-}
 
 interface RamadanDayInfo {
   day: number;
@@ -74,35 +68,7 @@ function saveRamadanProgress(progress: boolean[]) {
   }
 }
 
-function getToday(): string {
-  return new Date().toISOString().split("T")[0];
-}
-
-function loadData(): KhatmahData {
-  if (typeof window === "undefined") {
-    return { pagesRead: [], dailyGoal: 4, readDates: [] };
-  }
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        pagesRead: parsed.pagesRead || [],
-        dailyGoal: parsed.dailyGoal || 4,
-        readDates: parsed.readDates || [],
-      };
-    }
-  } catch {
-    // corrupt data — start fresh
-  }
-  return { pagesRead: [], dailyGoal: 4, readDates: [] };
-}
-
-function saveData(data: KhatmahData) {
-  if (typeof window !== "undefined") {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  }
-}
+const getToday = () => localDay();
 
 function computeStreak(readDates: string[]): { current: number; longest: number } {
   if (readDates.length === 0) return { current: 0, longest: 0 };
@@ -129,7 +95,8 @@ function computeStreak(readDates: string[]): { current: number; longest: number 
   const today = getToday();
   let current = 0;
   const todayDate = new Date(today);
-  let checkDate = todayDate;
+  // Today isn't over: a streak only breaks once a whole day is missed
+  let checkDate = sorted.includes(today) ? todayDate : new Date(todayDate.getTime() - 86400000);
   for (let i = 0; i < sorted.length; i++) {
     const checkStr = checkDate.toISOString().split("T")[0];
     if (sorted.includes(checkStr)) {
@@ -148,7 +115,7 @@ function getLast30Days(): string[] {
   const today = new Date();
   for (let i = 29; i >= 0; i--) {
     const d = new Date(today.getTime() - i * 86400000);
-    days.push(d.toISOString().split("T")[0]);
+    days.push(localDay(d));
   }
   return days;
 }
@@ -167,7 +134,7 @@ export default function KhatmahPage() {
   const [ramadanPlan] = useState<RamadanDayInfo[]>(() => buildRamadanPlan());
 
   useEffect(() => {
-    const loaded = loadData();
+    const loaded = loadKhatmah();
     setData(loaded);
     setGoalInput(String(loaded.dailyGoal));
     setRamadanProgress(loadRamadanProgress());
@@ -177,7 +144,7 @@ export default function KhatmahPage() {
   const updateData = useCallback((updater: (prev: KhatmahData) => KhatmahData) => {
     setData((prev) => {
       const next = updater(prev);
-      saveData(next);
+      saveKhatmah(next);
       return next;
     });
   }, []);
@@ -227,7 +194,7 @@ export default function KhatmahPage() {
     );
     if (confirmed) {
       const fresh: KhatmahData = { pagesRead: [], dailyGoal: data.dailyGoal, readDates: [] };
-      saveData(fresh);
+      saveKhatmah(fresh);
       setData(fresh);
     }
   }, [data.dailyGoal]);
@@ -282,7 +249,7 @@ export default function KhatmahPage() {
 
   if (!mounted) {
     return (
-      <div style={{ background: "#0d0b08", minHeight: "100vh" }} />
+      <div style={{ background: "var(--tqg-base)", minHeight: "100vh" }} />
     );
   }
 
@@ -300,7 +267,7 @@ export default function KhatmahPage() {
         }
         .kh-ring-bg {
           fill: none;
-          stroke: rgba(184, 152, 63, 0.08);
+          stroke: rgb(var(--tqg-gold-rgb) / 0.08);
           stroke-width: 8;
         }
         .kh-ring-progress {
@@ -316,26 +283,25 @@ export default function KhatmahPage() {
           text-align: center;
         }
         .kh-ring-pct {
-          font-family: 'EB Garamond', serif;
+          font-family: var(--font-ui);
           font-size: 48px; font-weight: 500;
           line-height: 1;
         }
         .kh-ring-label {
-          font-size: 12px; color: var(--tqg-text-muted);
-          margin-top: 4px; letter-spacing: 0.06em;
+          font-size: 14px; color: var(--tqg-text-muted);
+          margin-top: 4px;
         }
 
         .kh-stat-card {
           text-align: center; padding: 24px 16px;
         }
         .kh-stat-num {
-          font-family: 'EB Garamond', serif;
-          font-size: 32px; font-weight: 500;
+          font-family: var(--font-ui);
+          font-size: 30px; font-weight: 500;
           line-height: 1; margin-bottom: 6px;
         }
         .kh-stat-label {
-          font-size: 11px; color: var(--tqg-text-muted);
-          letter-spacing: 0.08em; text-transform: uppercase;
+          font-size: 14px; color: var(--tqg-text-muted);
         }
 
         .kh-calendar {
@@ -344,59 +310,57 @@ export default function KhatmahPage() {
           gap: 6px;
         }
         .kh-cal-header {
-          font-size: 10px; color: var(--tqg-text-muted);
+          font-size: 14px; color: var(--tqg-text-muted);
           text-align: center; padding-bottom: 4px;
-          letter-spacing: 0.04em;
         }
         .kh-cal-day {
           aspect-ratio: 1; border-radius: 6px;
           display: flex; align-items: center; justify-content: center;
-          font-size: 10px; color: rgba(184, 152, 63, 0.25);
-          background: rgba(184, 152, 63, 0.03);
-          border: 1px solid rgba(184, 152, 63, 0.06);
+          font-size: 14px; color: var(--tqg-text-muted);
+          background: rgb(var(--tqg-gold-rgb) / 0.03);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.06);
           transition: all 0.2s;
         }
         .kh-cal-day.active {
-          background: rgba(184, 152, 63, 0.15);
-          border-color: rgba(184, 152, 63, 0.30);
-          color: #D4B85A;
-          box-shadow: 0 0 12px rgba(184, 152, 63, 0.10);
+          background: rgb(var(--tqg-gold-rgb) / 0.15);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.30);
+          color: var(--tqg-gold-light);
+          box-shadow: 0 0 12px rgb(var(--tqg-gold-rgb) / 0.10);
         }
         .kh-cal-day.today {
-          border-color: rgba(184, 152, 63, 0.45);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.45);
         }
 
         .kh-btn-danger {
           border: 1px solid rgba(220, 80, 80, 0.25);
-          color: rgba(220, 80, 80, 0.65);
-          font-family: 'Inter', sans-serif;
+          color: var(--tqg-red);
+          font-family: var(--font-ui);
           font-weight: 500;
-          letter-spacing: 0.04em;
           padding: 8px 20px;
           border-radius: 10px;
           background: none;
           cursor: pointer;
-          font-size: 12px;
+          font-size: 14px;
           transition: all 0.2s ease-out;
         }
         .kh-btn-danger:hover {
           background: rgba(220, 80, 80, 0.08);
           border-color: rgba(220, 80, 80, 0.45);
-          color: rgba(220, 80, 80, 0.85);
+          color: var(--tqg-red);
         }
 
         .kh-goal-input {
-          background: rgba(184, 152, 63, 0.06);
-          border: 1px solid rgba(184, 152, 63, 0.20);
+          background: rgb(var(--tqg-gold-rgb) / 0.06);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.20);
           color: var(--tqg-text);
-          font-family: 'EB Garamond', serif;
+          font-family: var(--font-ui);
           font-size: 18px;
           width: 64px; text-align: center;
           padding: 6px 0; border-radius: 8px;
           outline: none; transition: border-color 0.2s;
         }
         .kh-goal-input:focus {
-          border-color: rgba(184, 152, 63, 0.45);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.45);
         }
 
         .kh-tab-bar {
@@ -414,35 +378,34 @@ export default function KhatmahPage() {
           border: none;
           background: none;
           color: var(--tqg-text-muted);
-          font-family: 'Inter', sans-serif;
-          font-size: 13px;
+          font-family: var(--font-ui);
+          font-size: 14px;
           font-weight: 500;
-          letter-spacing: 0.03em;
           cursor: pointer;
           transition: all 0.2s ease-out;
           text-align: center;
         }
         .kh-tab:hover {
           color: var(--tqg-text);
-          background: rgba(184, 152, 63, 0.04);
+          background: rgb(var(--tqg-gold-rgb) / 0.04);
         }
         .kh-tab.active {
-          background: rgba(184, 152, 63, 0.12);
-          color: #D4B85A;
-          border: 1px solid rgba(184, 152, 63, 0.20);
+          background: rgb(var(--tqg-gold-rgb) / 0.12);
+          color: var(--tqg-gold-light);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.20);
         }
 
         .kh-ramadan-bar-track {
           width: 100%;
           height: 8px;
-          background: rgba(184, 152, 63, 0.08);
+          background: rgb(var(--tqg-gold-rgb) / 0.08);
           border-radius: 4px;
           overflow: hidden;
         }
         .kh-ramadan-bar-fill {
           height: 100%;
           border-radius: 4px;
-          background: linear-gradient(90deg, #8B6914, #B8983F, #D4B85A);
+          background: linear-gradient(90deg, var(--tqg-gold-deep), var(--tqg-gold), var(--tqg-gold-light));
           transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
@@ -455,18 +418,18 @@ export default function KhatmahPage() {
           position: relative;
         }
         .kh-day-card:hover {
-          border-color: rgba(184, 152, 63, 0.18);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.18);
           background: var(--tqg-surface-2);
         }
         .kh-day-card.completed {
-          border-color: rgba(184, 152, 63, 0.25);
-          background: rgba(184, 152, 63, 0.04);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.25);
+          background: rgb(var(--tqg-gold-rgb) / 0.04);
         }
 
         .kh-checkbox {
           width: 22px; height: 22px;
           border-radius: 6px;
-          border: 1.5px solid rgba(184, 152, 63, 0.35);
+          border: 1.5px solid rgb(var(--tqg-gold-rgb) / 0.35);
           background: none;
           cursor: pointer;
           display: flex; align-items: center; justify-content: center;
@@ -475,12 +438,12 @@ export default function KhatmahPage() {
           padding: 0;
         }
         .kh-checkbox:hover {
-          border-color: rgba(184, 152, 63, 0.6);
-          background: rgba(184, 152, 63, 0.06);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.6);
+          background: rgb(var(--tqg-gold-rgb) / 0.06);
         }
         .kh-checkbox.checked {
-          background: linear-gradient(135deg, #B8983F, #9A7B2F);
-          border-color: #B8983F;
+          background: var(--tqg-gold-light);
+          border-color: var(--tqg-gold);
         }
 
         .kh-badge-current {
@@ -488,13 +451,12 @@ export default function KhatmahPage() {
           align-items: center;
           padding: 2px 8px;
           border-radius: 6px;
-          font-size: 10px;
-          font-weight: 600;
-          letter-spacing: 0.06em;
+          font-size: 14px;
+          font-weight: 500;
           text-transform: uppercase;
-          background: rgba(184, 152, 63, 0.15);
-          color: #D4B85A;
-          border: 1px solid rgba(184, 152, 63, 0.25);
+          background: rgb(var(--tqg-gold-rgb) / 0.15);
+          color: var(--tqg-gold-light);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.25);
         }
 
         .kh-start-btn {
@@ -503,26 +465,25 @@ export default function KhatmahPage() {
           gap: 4px;
           padding: 6px 14px;
           border-radius: 8px;
-          border: 1px solid rgba(184, 152, 63, 0.25);
+          border: 1px solid rgb(var(--tqg-gold-rgb) / 0.25);
           background: none;
           color: var(--tqg-gold);
-          font-family: 'Inter', sans-serif;
-          font-size: 11px;
+          font-family: var(--font-ui);
+          font-size: 14px;
           font-weight: 500;
-          letter-spacing: 0.04em;
           cursor: pointer;
           transition: all 0.2s ease-out;
           text-decoration: none;
         }
         .kh-start-btn:hover {
-          background: rgba(184, 152, 63, 0.08);
-          border-color: rgba(184, 152, 63, 0.45);
+          background: rgb(var(--tqg-gold-rgb) / 0.08);
+          border-color: rgb(var(--tqg-gold-rgb) / 0.45);
         }
 
         @media (max-width: 640px) {
           .kh-ring-container { width: 180px; height: 180px; }
           .kh-ring-pct { font-size: 38px; }
-          .kh-stat-num { font-size: 26px; }
+          .kh-stat-num { font-size: 24px; }
           .kh-day-card { padding: 16px; }
         }
       `}</style>
@@ -533,15 +494,10 @@ export default function KhatmahPage() {
 
           {/* Page title */}
           <div className="text-center mb-12">
-            <div className="tqg-divider max-w-xs mx-auto mb-6">
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                <rect x="2" y="2" width="8" height="8" transform="rotate(45 6 6)" stroke="#B8983F" strokeWidth="0.5" opacity="0.3" />
-              </svg>
-            </div>
-            <h1 className="tqg-heading tqg-gold-shimmer text-4xl md:text-5xl mb-3" style={{ fontWeight: 400 }}>
+            <h1 className="tqg-heading text-4xl md:text-5xl mb-3">
               Khatmah Tracker
             </h1>
-            <p className="text-sm" style={{ color: "#8a8078" }}>
+            <p className="text-sm" style={{ color: "var(--tqg-text-muted)" }}>
               Track your journey through the complete Quran
             </p>
           </div>
@@ -569,10 +525,10 @@ export default function KhatmahPage() {
               <svg className="kh-ring-svg" viewBox="0 0 220 220">
                 <defs>
                   <linearGradient id="kh-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#8B6914" />
-                    <stop offset="40%" stopColor="#B8983F" />
-                    <stop offset="60%" stopColor="#D4B85A" />
-                    <stop offset="100%" stopColor="#B8983F" />
+                    <stop offset="0%" stopColor="var(--tqg-gold-deep)" />
+                    <stop offset="40%" stopColor="var(--tqg-gold)" />
+                    <stop offset="60%" stopColor="var(--tqg-gold-light)" />
+                    <stop offset="100%" stopColor="var(--tqg-gold)" />
                   </linearGradient>
                 </defs>
                 <circle
@@ -587,7 +543,7 @@ export default function KhatmahPage() {
                 />
               </svg>
               <div className="kh-ring-center">
-                <div className="kh-ring-pct tqg-gold-gradient">
+                <div className="kh-ring-pct tqg-gold">
                   {percentage}%
                 </div>
                 <div className="kh-ring-label">complete</div>
@@ -595,16 +551,16 @@ export default function KhatmahPage() {
             </div>
 
             <div className="text-center mt-8">
-              <p className="tqg-heading text-lg" style={{ color: "#D4B85A", fontWeight: 500 }}>
+              <p className="text-lg" style={{ color: "var(--tqg-gold-light)", fontWeight: 500 }}>
                 {totalPagesRead} of {TOTAL_PAGES} pages
               </p>
               {pagesRemaining > 0 && data.dailyGoal > 0 && (
-                <p className="text-xs mt-2" style={{ color: "#8a8078" }}>
+                <p className="text-xs mt-2" style={{ color: "var(--tqg-text-muted)" }}>
                   ~{daysRemaining} days remaining at {data.dailyGoal} pages/day
                 </p>
               )}
               {pagesRemaining === 0 && (
-                <p className="tqg-heading text-sm mt-2" style={{ color: "#D4B85A" }}>
+                <p className="text-sm mt-2" style={{ color: "var(--tqg-gold-light)" }}>
                   Masha&apos;Allah! Khatmah complete!
                 </p>
               )}
@@ -614,19 +570,19 @@ export default function KhatmahPage() {
           {/* Stats grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
             <div className="tqg-card kh-stat-card">
-              <div className="kh-stat-num tqg-gold-gradient">{totalPagesRead}</div>
+              <div className="kh-stat-num tqg-gold">{totalPagesRead}</div>
               <div className="kh-stat-label">Pages Read</div>
             </div>
             <div className="tqg-card kh-stat-card">
-              <div className="kh-stat-num tqg-gold-gradient">{currentStreak}</div>
+              <div className="kh-stat-num tqg-gold">{currentStreak}</div>
               <div className="kh-stat-label">Current Streak</div>
             </div>
             <div className="tqg-card kh-stat-card">
-              <div className="kh-stat-num tqg-gold-gradient">{longestStreak}</div>
+              <div className="kh-stat-num tqg-gold">{longestStreak}</div>
               <div className="kh-stat-label">Longest Streak</div>
             </div>
             <div className="tqg-card kh-stat-card">
-              <div className="kh-stat-num tqg-gold-gradient">
+              <div className="kh-stat-num tqg-gold">
                 {Math.floor(totalPagesRead / TOTAL_PAGES)}
               </div>
               <div className="kh-stat-label">Completions</div>
@@ -638,7 +594,7 @@ export default function KhatmahPage() {
 
             {/* Streak Calendar */}
             <div className="tqg-card p-6 md:col-span-2">
-              <h2 className="tqg-heading text-lg mb-4" style={{ fontWeight: 500, color: "#D4B85A" }}>
+              <h2 className="tqg-heading text-2xl mb-4" style={{ color: "var(--tqg-gold-light)" }}>
                 Last 30 Days
               </h2>
               <div className="kh-calendar">
@@ -674,7 +630,7 @@ export default function KhatmahPage() {
 
             {/* Daily Goal */}
             <div className="tqg-card p-6 flex flex-col">
-              <h2 className="tqg-heading text-lg mb-4" style={{ fontWeight: 500, color: "#D4B85A" }}>
+              <h2 className="tqg-heading text-2xl mb-4" style={{ color: "var(--tqg-gold-light)" }}>
                 Daily Goal
               </h2>
               <div className="flex-1 flex flex-col items-center justify-center gap-4">
@@ -695,11 +651,11 @@ export default function KhatmahPage() {
                       }}
                       autoFocus
                     />
-                    <span className="text-xs" style={{ color: "#8a8078" }}>pages per day</span>
+                    <span className="text-xs" style={{ color: "var(--tqg-text-muted)" }}>pages per day</span>
                     <div className="flex gap-2">
                       <button
                         className="tqg-btn-ghost"
-                        style={{ padding: "6px 16px", fontSize: 12 }}
+                        style={{ padding: "6px 16px", fontSize: 14 }}
                         onClick={() => {
                           const val = parseInt(goalInput);
                           if (!isNaN(val)) setDailyGoal(val);
@@ -709,7 +665,7 @@ export default function KhatmahPage() {
                       </button>
                       <button
                         className="tqg-btn-ghost"
-                        style={{ padding: "6px 16px", fontSize: 12, borderColor: "rgba(184,152,63,0.15)", color: "#8a8078" }}
+                        style={{ padding: "6px 16px", fontSize: 14, borderColor: "rgb(var(--tqg-gold-rgb) / 0.15)", color: "var(--tqg-text-muted)" }}
                         onClick={() => {
                           setGoalInput(String(data.dailyGoal));
                           setShowGoalEdit(false);
@@ -721,15 +677,15 @@ export default function KhatmahPage() {
                   </div>
                 ) : (
                   <div className="text-center">
-                    <div className="tqg-heading tqg-gold-gradient" style={{ fontSize: 56, fontWeight: 400, lineHeight: 1 }}>
+                    <div className="tqg-gold" style={{ fontSize: 56, fontWeight: 400, lineHeight: 1 }}>
                       {data.dailyGoal}
                     </div>
-                    <p className="text-xs mt-2 mb-4" style={{ color: "#8a8078" }}>
+                    <p className="text-xs mt-2 mb-4" style={{ color: "var(--tqg-text-muted)" }}>
                       pages per day
                     </p>
                     <button
                       className="tqg-btn-ghost"
-                      style={{ padding: "6px 18px", fontSize: 12 }}
+                      style={{ padding: "6px 18px", fontSize: 14 }}
                       onClick={() => setShowGoalEdit(true)}
                     >
                       Edit Goal
@@ -742,7 +698,7 @@ export default function KhatmahPage() {
 
           {/* Actions */}
           <div className="tqg-card p-6 mb-6">
-            <h2 className="tqg-heading text-lg mb-5" style={{ fontWeight: 500, color: "#D4B85A" }}>
+            <h2 className="tqg-heading text-2xl mb-5" style={{ color: "var(--tqg-gold-light)" }}>
               Quick Actions
             </h2>
             <div className="flex flex-wrap items-center gap-3">
@@ -772,7 +728,7 @@ export default function KhatmahPage() {
             <button className="kh-btn-danger" onClick={resetProgress}>
               Reset All Progress
             </button>
-            <p className="text-xs mt-3" style={{ color: "rgba(138, 128, 120, 0.5)" }}>
+            <p className="text-xs mt-3" style={{ color: "var(--tqg-text-muted)" }}>
               This will clear all reading progress and streaks
             </p>
           </div>
@@ -784,22 +740,22 @@ export default function KhatmahPage() {
             <div className="flex flex-col items-center gap-4">
               <div className="flex items-center gap-3">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10c0-1.82-.5-3.53-1.36-5" stroke="#B8983F" strokeWidth="1.2" strokeLinecap="round" />
-                  <path d="M17.5 2.5C15 5 14 8 14.5 12c-4-.5-7-1.5-9.5-4" stroke="#D4B85A" strokeWidth="1" strokeLinecap="round" opacity="0.6" />
+                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10c0-1.82-.5-3.53-1.36-5" stroke="var(--tqg-gold)" strokeWidth="1.2" strokeLinecap="round" />
+                  <path d="M17.5 2.5C15 5 14 8 14.5 12c-4-.5-7-1.5-9.5-4" stroke="var(--tqg-gold-light)" strokeWidth="1" strokeLinecap="round" opacity="0.6" />
                 </svg>
-                <h2 className="tqg-heading tqg-gold-gradient text-2xl md:text-3xl" style={{ fontWeight: 400 }}>
+                <h2 className="tqg-heading text-3xl tqg-gold">
                   Ramadan Khatmah Plan
                 </h2>
               </div>
-              <p className="text-sm" style={{ color: "#8a8078" }}>
+              <p className="text-sm" style={{ color: "var(--tqg-text-muted)" }}>
                 Complete the entire Quran in 30 days — one Juz per day
               </p>
               <div style={{ width: "100%", maxWidth: 400 }} className="mt-2">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="tqg-heading" style={{ color: "#D4B85A", fontSize: 16, fontWeight: 500 }}>
+                  <span style={{ color: "var(--tqg-gold-light)", fontSize: 16, fontWeight: 500 }}>
                     {ramadanDaysCompleted}/30 days completed
                   </span>
-                  <span className="tqg-heading tqg-gold-gradient" style={{ fontSize: 18, fontWeight: 500 }}>
+                  <span className="tqg-gold" style={{ fontSize: 18, fontWeight: 500 }}>
                     {ramadanPercentage}%
                   </span>
                 </div>
@@ -808,7 +764,7 @@ export default function KhatmahPage() {
                 </div>
               </div>
               {ramadanDaysCompleted === 30 && (
-                <p className="tqg-heading text-sm mt-2" style={{ color: "#D4B85A" }}>
+                <p className="text-sm mt-2" style={{ color: "var(--tqg-gold-light)" }}>
                   Masha&apos;Allah! You have completed the Quran this Ramadan!
                 </p>
               )}
@@ -838,7 +794,7 @@ export default function KhatmahPage() {
                     >
                       {isCompleted && (
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                          <path d="M3 7.5L5.5 10L11 4" stroke="#0d0b08" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                          <path d="M3 7.5L5.5 10L11 4" stroke="var(--tqg-base)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                       )}
                     </button>
@@ -846,12 +802,12 @@ export default function KhatmahPage() {
                     {/* Content */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className="tqg-heading" style={{
-                          fontSize: 17,
+                        <span style={{
+                          fontSize: 16,
                           fontWeight: 500,
-                          color: isCompleted ? "#D4B85A" : "#e5e5e5",
+                          color: isCompleted ? "var(--tqg-gold-light)" : "var(--tqg-text)",
                           textDecoration: isCompleted ? "line-through" : "none",
-                          textDecorationColor: "rgba(184, 152, 63, 0.3)",
+                          textDecorationColor: "rgb(var(--tqg-gold-rgb) / 0.3)",
                         }}>
                           Day {dayInfo.day} — Juz {dayInfo.juzNumber}
                         </span>
@@ -859,10 +815,10 @@ export default function KhatmahPage() {
                           <span className="kh-badge-current">Current</span>
                         )}
                       </div>
-                      <p className="text-xs mb-1" style={{ color: "#8a8078" }}>
+                      <p className="text-xs mb-1" style={{ color: "var(--tqg-text-muted)" }}>
                         Pages {dayInfo.startPage}–{dayInfo.endPage}
                       </p>
-                      <p className="text-xs" style={{ color: "rgba(138, 128, 120, 0.7)", lineHeight: 1.5 }}>
+                      <p className="text-xs" style={{ color: "var(--tqg-text-muted)", lineHeight: 1.5 }}>
                         {surahDisplay}
                       </p>
                     </div>
@@ -891,7 +847,7 @@ export default function KhatmahPage() {
             <button className="kh-btn-danger" onClick={resetRamadanProgress}>
               Reset Ramadan Progress
             </button>
-            <p className="text-xs mt-3" style={{ color: "rgba(138, 128, 120, 0.5)" }}>
+            <p className="text-xs mt-3" style={{ color: "var(--tqg-text-muted)" }}>
               This will clear your Ramadan completion checkmarks
             </p>
           </div>

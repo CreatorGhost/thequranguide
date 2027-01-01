@@ -2,11 +2,12 @@
 
 import { useState, useRef, useEffect } from "react";
 import type { SurahInfo } from "@/types/quran";
+import { plain } from "@/lib/utils";
 
 interface SurahSidebarProps {
   surahs: SurahInfo[];
   currentPage: number;
-  onNavigate: (page: number) => void;
+  onNavigate: (to: { surah: number }) => void;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -20,7 +21,7 @@ export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose 
   const filtered = filter
     ? surahs.filter(
         (s) =>
-          s.englishName.toLowerCase().includes(filter.toLowerCase()) ||
+          plain(s.englishName).includes(plain(filter)) ||
           s.name.includes(filter) ||
           String(s.number).includes(filter)
       )
@@ -50,8 +51,8 @@ export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose 
         style={{
           width: "340px",
           maxWidth: "85vw",
-          background: "var(--page-bg, #1E1A13)",
-          borderRight: "1px solid var(--border, rgba(212,180,74,0.10))",
+          background: "var(--page-bg)",
+          borderRight: "1px solid var(--border)",
           animation: "slideIn 0.2s ease-out",
         }}
       >
@@ -60,7 +61,7 @@ export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose 
         {/* Header */}
         <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)" }}>
           <div className="flex items-center justify-between mb-3">
-            <span style={{ fontFamily: "'EB Garamond', serif", fontSize: "18px", color: "var(--accent)" }}>
+            <span style={{ fontFamily: "var(--font-ui)", fontSize: "18px", color: "var(--accent)" }}>
               Surahs
             </span>
             <button onClick={onClose} style={{ color: "var(--text-muted)", cursor: "pointer", background: "none", border: "none" }}>
@@ -82,9 +83,9 @@ export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose 
               border: "1px solid var(--border-medium)",
               borderRadius: "8px",
               color: "var(--text)",
-              fontSize: "13px",
+              fontSize: "14px",
               outline: "none",
-              fontFamily: "'EB Garamond', serif",
+              fontFamily: "var(--font-ui)",
             }}
           />
         </div>
@@ -97,7 +98,7 @@ export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose 
               <button
                 key={s.number}
                 data-surah={s.number}
-                onClick={() => { onNavigate(s.startPage); onClose(); }}
+                onClick={() => { onNavigate({ surah: s.number }); onClose(); }}
                 className="w-full text-left"
                 style={{
                   display: "flex",
@@ -110,7 +111,7 @@ export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose 
                   transition: "background 0.15s",
                   border: "none",
                   width: "100%",
-                  fontFamily: "'EB Garamond', serif",
+                  fontFamily: "var(--font-ui)",
                 }}
               >
                 <span
@@ -122,7 +123,7 @@ export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose 
                     justifyContent: "center",
                     borderRadius: "50%",
                     border: "1px solid var(--border-medium)",
-                    fontSize: "12px",
+                    fontSize: "14px",
                     color: isCurrent ? "var(--accent)" : "var(--text-muted)",
                     flexShrink: 0,
                   }}
@@ -131,14 +132,14 @@ export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose 
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="flex items-center justify-between">
-                    <span style={{ fontSize: "14px", color: isCurrent ? "var(--accent)" : "var(--text)", fontWeight: 500 }}>
+                    <span style={{ fontSize: "16px", color: isCurrent ? "var(--accent)" : "var(--text)", fontWeight: 500 }}>
                       {s.englishName}
                     </span>
-                    <span style={{ fontFamily: "'PDMS Saleem QuranFont', 'Amiri', serif", fontSize: "18px", color: isCurrent ? "var(--accent)" : "var(--text)", direction: "rtl" }}>
+                    <span style={{ fontFamily: "var(--font-quran)", fontSize: "18px", color: isCurrent ? "var(--accent)" : "var(--text)", direction: "rtl" }}>
                       {s.name}
                     </span>
                   </div>
-                  <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+                  <div style={{ fontSize: "14px", color: "var(--text-muted)" }}>
                     {s.englishNameTranslation} &middot; {s.numberOfAyahs} ayahs &middot; {s.revelationType}
                   </div>
                 </div>
