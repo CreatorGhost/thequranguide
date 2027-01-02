@@ -2,13 +2,15 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import type { Ayah, QVerse, SurahGroup, VersesGroup, AyahPlayData } from "@/types/quran";
-import { fetchPageTranslation } from "@/lib/api/alquran-cloud";
-import { loadPage } from "@/lib/quran-text";
+import type { Section } from "@/data/reading";
+import { fetchTranslation } from "@/lib/api/alquran-cloud";
+import { loadSection } from "@/lib/quran-text";
 
-export function useQuranPage(pageNum: number, onPageLoadStart?: () => void, translationLang = "en.sahih") {
+export function useSection(section: Section, onPageLoadStart?: () => void, translationLang = "en.sahih") {
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
   const [verses, setVerses] = useState<QVerse[]>([]);
   const [engTranslations, setEngTranslations] = useState<{ key: string; text: string }[]>([]);
+  const [pageOf, setPageOf] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -16,25 +18,26 @@ export function useQuranPage(pageNum: number, onPageLoadStart?: () => void, tran
     setLoading(true);
     onPageLoadStart?.();
     Promise.all([
-      loadPage(pageNum),
+      loadSection(section),
       // English ships with the text. If another language can't be reached, the Arabic still shows.
-      translationLang === "en.sahih" ? null : fetchPageTranslation(pageNum, translationLang).catch(() => []),
+      translationLang === "en.sahih" ? null : fetchTranslation(section.surah, translationLang).catch(() => []),
     ])
       .then(([page, translation]) => {
         if (cancelled) return;
         setAyahs(page.ayahs);
         setVerses(page.verses);
+        setPageOf(page.pageOf);
         setEngTranslations(translation ?? page.english);
       })
       .catch((err) => {
-        if (!cancelled) console.error("Failed to fetch page:", err);
+        if (!cancelled) console.error("Failed to load section:", err);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageNum, translationLang]);
+  }, [section, translationLang]);
 
   // ─── Derived data ───
   const groupedBySurah = useMemo<SurahGroup[]>(() => {
@@ -106,9 +109,6 @@ export function useQuranPage(pageNum: number, onPageLoadStart?: () => void, tran
     return map;
   }, [pageAyahPlayData]);
 
-  const firstSurah = ayahs.length > 0 ? ayahs[0].surah : null;
-  const lastSurah = ayahs.length > 0 ? ayahs[ayahs.length - 1].surah : null;
-  const juz = ayahs.length > 0 ? ayahs[0].juz : 0;
   const manzil = ayahs.length > 0 ? ayahs[0].manzil : 0;
 
   return {
@@ -123,9 +123,7 @@ export function useQuranPage(pageNum: number, onPageLoadStart?: () => void, tran
     ayahNumMap,
     pageAyahPlayData,
     ayahPlayIdx,
-    firstSurah,
-    lastSurah,
-    juz,
+    pageOf,
     manzil,
   };
 }

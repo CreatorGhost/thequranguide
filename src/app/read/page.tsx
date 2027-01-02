@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback, type CSSProperties } from "react";
 import type { AyahPlayData, ViewMode } from "@/types/quran";
-import { loadKhatmah, togglePage } from "@/lib/khatmah";
-import { pageOf } from "@/lib/quran-text";
+import { SECTIONS, sectionIndex, sectionName, stamp, type Marks } from "@/data/reading";
+import { loadMarks, saveMark } from "@/lib/khatmah";
+import { firstOnPage } from "@/lib/quran-text";
 import { toArabicNum, TOTAL_PAGES } from "@/lib/utils";
-import { useQuranPage } from "@/hooks/useQuranPage";
+import { useSection } from "@/hooks/useSection";
 import { useAudio } from "@/hooks/useAudio";
 import { ThemeButton } from "@/components/ui/ThemeButton";
 import { ReadingMode } from "@/components/reader/ReadingMode";
@@ -41,53 +42,60 @@ const MIN_SCALE = 0.8;
 const MAX_SCALE = 1.6;
 
 export default function ReadPage() {
-  const [pageNum, setPageNum] = useState(1);
+  // One section shows at a time: a surah, or the part of it inside one para
+  const [sec, setSec] = useState(0);
+  const section = SECTIONS[sec];
+  const [at, setAt] = useState(1); // the ayah at the top of the screen
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
-  // Where to scroll once its page is showing
+  // Where to scroll once its section is showing
   const [target, setTarget] = useState<{ surah: number; ayah: number } | null>(null);
 
-  const goTo = (p: number) => { if (p >= 1 && p <= TOTAL_PAGES) setPageNum(p); };
+  const open = (surah: number, ayah: number) => {
+    const i = sectionIndex(surah, ayah);
+    if (i < 0) return false;
+    setSec(i);
+    setTarget({ surah, ayah });
+    return true;
+  };
+  const goTo = (i: number) => { if (SECTIONS[i]) open(SECTIONS[i].surah, SECTIONS[i].from); };
   const navigate = async (to: { page?: number; surah?: number; ayah?: number }) => {
-    if (to.page) return goTo(to.page);
-    if (!to.surah) return;
-    const ayah = to.ayah || 1;
-    const found = ayah === 1 ? SURAHS[to.surah - 1]?.startPage : await pageOf(to.surah, ayah);
-    if (!found) return;
-    setPageNum(found);
-    setTarget({ surah: to.surah, ayah });
-    window.history.replaceState(null, "", `/read?surah=${to.surah}${ayah > 1 ? `&ayah=${ayah}` : ""}`);
+    const place = to.page ? await firstOnPage(to.page) : { surah: to.surah ?? 0, ayah: to.ayah || 1 };
+    return !!place && open(place.surah, place.ayah);
   };
 
-  // Opening place: ?surah=36, ?surah=2&ayah=255 or ?page=440, otherwise the last page read
+  // Opening place: ?surah=36, ?surah=2&ayah=255 or ?page=440, otherwise where you last were
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const num = (key: string) => Number(params.get(key)) || 0;
-    if (num("surah")) navigate({ surah: num("surah"), ayah: num("ayah") });
-    else goTo(num("page") || Number(localStorage.getItem("tqg-last-page")));
+    const [surah, ayah] = (localStorage.getItem("tqg-last-place") ?? "").split(":").map(Number);
+    const to = num("surah") || num("page")
+      ? { surah: num("surah"), ayah: num("ayah"), page: num("surah") ? 0 : num("page") }
+      : { surah, ayah, page: surah ? 0 : Number(localStorage.getItem("tqg-last-page")) }; // the old way of remembering
+    navigate(to).then((ok) => ok || open(1, 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A new page starts at its top, and a refresh or a shared link opens the same page
-  const shownPage = useRef(1);
+  // Keep the place in the address, so a refresh, Back or a shared link returns to it
+  const arrived = useRef(false);
   useEffect(() => {
-    if (pageNum === shownPage.current) return;
-    shownPage.current = pageNum;
-    localStorage.setItem("tqg-last-page", String(pageNum));
-    setPageRead(loadKhatmah().pagesRead.includes(pageNum));
-    if (target) return; // going to a surah or ayah: the effect below scrolls there
-    window.scrollTo({ top: 0, behavior: "instant" });
-    window.history.replaceState(null, "", `/read?page=${pageNum}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageNum]);
+    if (!arrived.current || target) return;
+    const t = setTimeout(() => {
+      localStorage.setItem("tqg-last-place", `${section.surah}:${at}`);
+      window.history.replaceState(null, "", `/read?surah=${section.surah}${at > 1 ? `&ayah=${at}` : ""}`);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [section, at, target]);
 
-  const [pageRead, setPageRead] = useState(false);
-  useEffect(() => setPageRead(loadKhatmah().pagesRead.includes(shownPage.current)), []);
   const [pageDraft, setPageDraft] = useState<string | null>(null); // what is being typed in the page box
   const commitPage = () => {
-    if (pageDraft) goTo(Math.min(TOTAL_PAGES, Math.max(1, Number(pageDraft) || pageNum)));
+    if (Number(pageDraft)) navigate({ page: Math.min(TOTAL_PAGES, Math.max(1, Number(pageDraft))) });
     setPageDraft(null);
   };
+
+  const [marks, setMarks] = useState<Marks>({});
+  useEffect(() => setMarks(loadMarks()), []);
+  const mark = marks[section.surah];
 
   const [mode, setMode] = useState<ViewMode>("reading");
   useEffect(() => {
@@ -140,15 +148,15 @@ export default function ReadPage() {
     audio.stopAudio();
   }, [audio]);
 
-  const page = useQuranPage(pageNum, onPageLoadStart, translationLang);
+  const page = useSection(section, onPageLoadStart, translationLang);
 
   // Keyboard navigation
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (searchOpen || sidebarOpen) return;
       const typing = e.target instanceof HTMLInputElement;
-      if (!typing && e.key === "ArrowRight" && pageNum < TOTAL_PAGES) setPageNum((p) => p + 1);
-      if (!typing && e.key === "ArrowLeft" && pageNum > 1) setPageNum((p) => p - 1);
+      if (!typing && e.key === "ArrowRight") goTo(sec + 1);
+      if (!typing && e.key === "ArrowLeft") goTo(sec - 1);
       if (e.key === "Escape") audio.stopAudio();
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
@@ -157,7 +165,8 @@ export default function ReadPage() {
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [pageNum, audio, searchOpen, sidebarOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sec, audio, searchOpen, sidebarOpen]);
 
   // Cleanup audio on unmount
   useEffect(() => {
@@ -165,31 +174,114 @@ export default function ReadPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Recitation carries on to the next page
+  const showing = !page.loading && page.ayahs[0]?.surah.number === section.surah && page.ayahs[0].numberInSurah === section.from;
+
+  // Recitation carries on to the next section
   const carryOn = useRef(false);
   const recite = (from: number, list: AyahPlayData[]) =>
     audio.playAyahSequence(from, list, () => {
-      if (pageNum >= TOTAL_PAGES) return;
+      if (!SECTIONS[sec + 1]) return;
       carryOn.current = true;
-      goTo(pageNum + 1);
+      goTo(sec + 1);
     });
   useEffect(() => {
-    if (!carryOn.current || page.loading || page.ayahs[0]?.page !== pageNum) return;
+    if (!carryOn.current || !showing) return;
     carryOn.current = false;
     recite(0, page.pageAyahPlayData);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page.loading, page.ayahs, pageNum]);
+  }, [showing, page.ayahs]);
 
   const playing = page.ayahs.find((a) => a.number === audio.playingAyah);
 
-  // Many surahs start partway down a page, so bring the surah or ayah itself into view
+  // A section opens at its top, or at the ayah asked for
   useEffect(() => {
-    if (!target || page.loading || !page.ayahs.some((a) => a.surah.number === target.surah && a.numberInSurah === target.ayah)) return;
-    const el = document.getElementById(target.ayah === 1 ? `surah-${target.surah}` : `ayah-${target.surah}-${target.ayah}`);
-    el?.scrollIntoView({ block: "start" });
-    if (target.ayah > 1) el?.animate([{ backgroundColor: "var(--surface-hover)" }, { backgroundColor: "transparent" }], { duration: 2500 });
+    if (!target || !showing || target.surah !== section.surah) return;
+    const el = target.ayah > section.from && document.getElementById(`ayah-${target.surah}-${target.ayah}`);
+    if (el) {
+      el.scrollIntoView({ block: "start" });
+      el.animate([{ backgroundColor: "var(--surface-hover)" }, { backgroundColor: "transparent" }], { duration: 2500 });
+    } else window.scrollTo({ top: 0, behavior: "instant" });
+    arrived.current = true;
+    setAt(target.ayah);
     setTarget(null);
-  }, [target, page.loading, page.ayahs]);
+  }, [target, showing, section]);
+
+  // Follow the scroll: which ayah is at the top
+  useEffect(() => {
+    if (!showing || target) return;
+    let t = 0;
+    const onScroll = () => {
+      if (t) return;
+      t = window.setTimeout(() => {
+        t = 0;
+        // The last ayah to start above the line under the toolbar. If several start on the same line of text, the first of them
+        let found = section.from, line = -Infinity;
+        for (const a of page.ayahs) {
+          const y = document.getElementById(`ayah-${a.surah.number}-${a.numberInSurah}`)?.getClientRects()[0]?.top ?? Infinity;
+          if (y > 170) break;
+          if (y > line + 20) { found = a.numberInSurah; line = y; }
+        }
+        setAt(found);
+      }, 150);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); clearTimeout(t); };
+  }, [showing, target, page.ayahs, mode, section]);
+
+  // Up to 3,000 words: redraw them only when something in them changes, not on every scroll
+  const text = useMemo(() => {
+    const onMark = (ayah: number) => setMarks(saveMark(section.surah, ayah, page.pageOf));
+    return mode === "reading" ? (
+      <ReadingMode
+        groupedBySurah={page.groupedBySurah}
+        verseByKey={page.verseByKey}
+        playingAyah={audio.playingAyah}
+        playingWordId={audio.playingWordId}
+        pageAyahPlayData={page.pageAyahPlayData}
+        ayahPlayIdx={page.ayahPlayIdx}
+        stopAudio={audio.stopAudio}
+        playWordAudio={audio.playWordAudio}
+        playAyahSequence={recite}
+        showTransliteration={showTransliteration}
+        mark={mark}
+        onMark={onMark}
+      />
+    ) : mode === "translation" ? (
+      <TranslationMode
+        groupedBySurah={page.groupedBySurah}
+        translationMap={page.translationMap}
+        playingAyah={audio.playingAyah}
+        pageAyahPlayData={page.pageAyahPlayData}
+        ayahPlayIdx={page.ayahPlayIdx}
+        stopAudio={audio.stopAudio}
+        playAyahSequence={recite}
+        mark={mark}
+        onMark={onMark}
+      />
+    ) : (
+      <WordByWordMode
+        versesGrouped={page.versesGrouped}
+        surahInfo={page.surahInfo}
+        translationMap={page.translationMap}
+        ayahNumMap={page.ayahNumMap}
+        playingAyah={audio.playingAyah}
+        playingWordId={audio.playingWordId}
+        isSequentialPlaying={audio.isSequentialPlaying}
+        stopAudio={audio.stopAudio}
+        playWordAudio={audio.playWordAudio}
+        playAyahAudio={audio.playAyahAudio}
+        playWordsSequentially={audio.playWordsSequentially}
+        mark={mark}
+        onMark={onMark}
+      />
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, page.ayahs, page.translationMap, audio.playingAyah, audio.playingWordId, audio.isSequentialPlaying, showTransliteration, mark]);
+
+  const surah = SURAHS[section.surah - 1];
+  const lastAyah = section.to === surah.numberOfAyahs;
+  const finished = mark?.ayah === section.to;
+  const turn = (i: number) => SECTIONS[i] && sectionName(i, section.surah);
 
   return (
     <>
@@ -238,7 +330,6 @@ export default function ReadPage() {
         @media (max-width: 767px) {
           .vd-nav-row2 { flex-wrap: wrap; height: 84px; align-content: space-evenly; }
           .vd-nav-row2 > :nth-child(2) { order: 3; width: 100%; justify-content: center; }
-          .vd-page-stepper button { padding: 10px 12px; }
           .vd-main { padding-top: 133px; }
         }
         .vd-surah-indicator {
@@ -253,14 +344,6 @@ export default function ReadPage() {
           font-family: var(--font-ui); font-size: 16px;
           color: var(--text-muted);
         }
-        .vd-page-stepper button {
-          background: none; border: none; cursor: pointer;
-          color: var(--text-muted); font-size: 14px; padding: 4px 6px;
-          transition: color 0.15s; display: flex; align-items: center;
-          border-radius: 4px;
-        }
-        .vd-page-stepper button:hover { color: var(--accent); }
-        .vd-page-stepper button:disabled { opacity: 0.2; pointer-events: none; }
 
         .vd-page-input {
           background: var(--page-input-bg);
@@ -319,7 +402,6 @@ export default function ReadPage() {
           font-size: 16px; color: var(--header-text); direction: rtl;
           word-spacing: 0.25em;
         }
-        .vd-page-header-num { font-family: var(--font-quran); font-size: 16px; color: var(--header-num); }
 
         .vd-content { flex: 1; padding: 24px 20px 20px; width: 100%; max-width: 70rem; margin: 0 auto; }
         @media (min-width: 640px) { .vd-content { padding: 28px 32px 24px; } }
@@ -412,8 +494,7 @@ export default function ReadPage() {
 
         .vd-tip {
           position: absolute; bottom: calc(100% + 12px); left: 50%;
-          transform: translateX(-50%) scale(0.95); opacity: 0;
-          pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 100;
+          transform: translateX(-50%); animation: vd-tip-in 0.15s; z-index: 100;
           background: var(--tip-bg);
           border: 1px solid var(--tip-border); border-radius: 12px;
           padding: 14px 18px; min-width: 120px; max-width: 220px;
@@ -429,10 +510,10 @@ export default function ReadPage() {
           content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
           border: 5px solid transparent; border-top-color: var(--tip-bg); z-index: 1;
         }
-        .vd-iword:hover .vd-tip, .vd-iword.active .vd-tip { opacity: 1; transform: translateX(-50%) scale(1); pointer-events: auto; }
+        @keyframes vd-tip-in { from { opacity: 0; } }
         /* Phones: a card above the mini player, so edge words don't get cut off or widen the page */
         @media (max-width: 767px) {
-          .vd-tip, .vd-iword:hover .vd-tip, .vd-iword.active .vd-tip {
+          .vd-tip {
             position: fixed; bottom: 72px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none;
           }
           .vd-tip::before, .vd-tip::after { display: none; }
@@ -460,7 +541,6 @@ export default function ReadPage() {
         .vd-page-turn { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 28px; }
         .vd-page-turn button:disabled { opacity: 0.35; cursor: default; }
         @media (max-width: 767px) { .vd-page-turn .tqg-btn-filled { order: -1; width: 100%; } .vd-page-turn .tqg-btn-ghost { flex: 1; padding-inline: 12px; white-space: nowrap; } }
-        .vd-page-footer-num { font-family: var(--font-quran); font-size: 20px; color: var(--footer-num); font-weight: 500; }
         .vd-manzil { font-family: var(--font-quran); font-size: 16px; color: var(--text-muted); direction: rtl; margin-top: 6px; }
 
         .vd-arrow {
@@ -498,6 +578,23 @@ export default function ReadPage() {
         .vd-play-btn:hover { border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }
         .vd-play-btn.playing { border-color: var(--accent); color: var(--accent); background: var(--surface-hover); }
 
+        /* "Read till here" */
+        .vd-mark-icon {
+          display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+          width: 32px; height: 36px; margin-inline-start: -4px; padding: 0; border: none; background: none; cursor: pointer;
+          color: var(--text-muted); opacity: 0.55; transition: opacity 0.2s, color 0.2s;
+        }
+        .vd-mark-icon:hover, .vd-mark-icon:focus-visible { opacity: 1; color: var(--accent); }
+        .vd-mark-icon.on { opacity: 1; color: var(--accent); }
+        .vd-mark-line {
+          display: flex; align-items: center; gap: 12px; direction: ltr; margin: 6px 0 14px;
+          font-family: var(--font-ui); font-size: 14px; line-height: 1.5; word-spacing: normal; text-align: center; color: var(--accent);
+        }
+        .vd-mark-line::before, .vd-mark-line::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
+        .vd-mark-btn { margin-top: 12px; min-height: 36px; }
+        .vd-mark-btn.on { border-color: var(--accent); color: var(--accent); background: var(--surface-hover); }
+        .vd-wbw-ayah > .vd-mark-btn { display: flex; margin-inline: auto; }
+
         .vd-wbw-ayah { margin-bottom: 28px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
         .vd-wbw-ayah:last-child { border-bottom: none; margin-bottom: 8px; }
         .vd-wbw-ayah-header { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 14px; }
@@ -514,9 +611,6 @@ export default function ReadPage() {
         }
         .vd-word-card:hover { border-color: var(--word-card-hover-border); background: var(--word-card-hover-bg); transform: translateY(-2px); }
         .vd-word-card.playing { border-color: var(--accent); background: var(--surface-hover); transform: translateY(-2px); }
-        .vd-word-card-speaker { position: absolute; top: 5px; left: 5px; opacity: 0; transition: opacity 0.15s; color: var(--text-muted); }
-        .vd-word-card:hover .vd-word-card-speaker, .vd-word-card.playing .vd-word-card-speaker { opacity: 1; }
-        .vd-word-card.playing .vd-word-card-speaker { color: var(--accent); }
         .vd-word-arabic { font-family: var(--font-quran); font-size: calc(28px * var(--q-scale)); color: var(--text-bright); line-height: 1.8; direction: rtl; }
         @media (min-width: 640px) { .vd-word-arabic { font-size: calc(32px * var(--q-scale)); } }
         .vd-word-translit { font-size: calc(14px * var(--q-scale)); color: var(--word-translit); font-style: italic; margin-top: 2px; font-family: var(--font-ui); direction: ltr; }
@@ -602,9 +696,9 @@ export default function ReadPage() {
             </div>
 
             {/* Center: Current surah name */}
-            {!page.loading && page.firstSurah && (
+            {(
               <button className="vd-surah-indicator hidden sm:block" onClick={() => setSidebarOpen(true)}>
-                {page.firstSurah.englishName}
+                {surah.englishName}
               </button>
             )}
 
@@ -644,11 +738,8 @@ export default function ReadPage() {
 
           {/* Row 2: Reader controls */}
           <div className="vd-nav-row2">
-            {/* Left: Page stepper */}
+            {/* Left: page of the printed mushaf. Follows the scroll; type a number to jump */}
             <div className="vd-page-stepper">
-              <button onClick={() => goTo(pageNum - 1)} disabled={pageNum <= 1} aria-label="Previous page">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 19l-7-7 7-7" /></svg>
-              </button>
               <span>Page</span>
               <input
                 type="number"
@@ -656,15 +747,12 @@ export default function ReadPage() {
                 min={1}
                 max={TOTAL_PAGES}
                 aria-label="Page number"
-                value={pageDraft ?? pageNum}
+                value={pageDraft ?? page.pageOf[at - 1] ?? ""}
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => setPageDraft(e.target.value)}
                 onBlur={commitPage}
                 onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
               />
-              <button onClick={() => goTo(pageNum + 1)} disabled={pageNum >= TOTAL_PAGES} aria-label="Next page">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 5l7 7-7 7" /></svg>
-              </button>
             </div>
 
             {/* Center: Mode toggle */}
@@ -677,14 +765,7 @@ export default function ReadPage() {
 
             {/* Right: Juz + Language */}
             <div className="flex items-center gap-2">
-              {page.juz > 0 && (
-                <JuzDropdown
-                  juzData={JUZ}
-                  surahs={SURAHS}
-                  currentJuz={page.juz}
-                  onNavigate={navigate}
-                />
-              )}
+              <JuzDropdown juzData={JUZ} surahs={SURAHS} currentJuz={section.para} onNavigate={navigate} />
               <div style={{ position: "relative" }}>
                 <button
                   className="vd-nav-btn"
@@ -760,23 +841,20 @@ export default function ReadPage() {
         </nav>
 
         {/* Side arrows */}
-        <button className="vd-arrow vd-arrow-l" onClick={() => goTo(pageNum - 1)} disabled={pageNum <= 1} aria-label="Previous page">
+        <button className="vd-arrow vd-arrow-l" onClick={() => goTo(sec - 1)} disabled={sec <= 0} aria-label={`Previous: ${turn(sec - 1) ?? ""}`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M15 19l-7-7 7-7" /></svg>
         </button>
-        <button className="vd-arrow vd-arrow-r" onClick={() => goTo(pageNum + 1)} disabled={pageNum >= TOTAL_PAGES} aria-label="Next page">
+        <button className="vd-arrow vd-arrow-r" onClick={() => goTo(sec + 1)} disabled={!SECTIONS[sec + 1]} aria-label={`Next: ${turn(sec + 1) ?? ""}`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 5l7 7-7 7" /></svg>
         </button>
 
         {/* ─── Mushaf page ─── */}
         <main className="vd-main relative z-10 pb-10">
           <div className={`vd-mushaf ${mode !== "reading" ? "wide" : ""}`}>
-            {!page.loading && page.firstSurah && (
-              <div className="vd-page-header">
-                <span className="vd-page-header-text">{page.lastSurah?.name} {toArabicNum(page.lastSurah?.number || 0)}</span>
-                <span className="vd-page-header-num">{toArabicNum(pageNum)}</span>
-                <span className="vd-page-header-text">{page.firstSurah.name} {toArabicNum(page.firstSurah.number)}</span>
-              </div>
-            )}
+            <div className="vd-page-header">
+              <span className="vd-page-header-text">{surah.name} {toArabicNum(surah.number)}</span>
+              <span style={{ fontSize: 14, color: "var(--text-muted)", direction: "ltr" }}>Para {section.para} &middot; Ayah {section.from}–{section.to}</span>
+            </div>
 
             <div className="vd-content">
               {page.loading ? (
@@ -789,70 +867,21 @@ export default function ReadPage() {
                   </div>
                 </div>
 
-              ) : mode === "reading" ? (
-                <ReadingMode
-                  groupedBySurah={page.groupedBySurah}
-                  verseByKey={page.verseByKey}
-                  playingAyah={audio.playingAyah}
-                  playingWordId={audio.playingWordId}
-                  pageAyahPlayData={page.pageAyahPlayData}
-                  ayahPlayIdx={page.ayahPlayIdx}
-                  stopAudio={audio.stopAudio}
-                  playWordAudio={audio.playWordAudio}
-                  playAyahSequence={recite}
-                  showTransliteration={showTransliteration}
-                />
-
-              ) : mode === "translation" ? (
-                <TranslationMode
-                  groupedBySurah={page.groupedBySurah}
-                  translationMap={page.translationMap}
-                  playingAyah={audio.playingAyah}
-                  pageAyahPlayData={page.pageAyahPlayData}
-                  ayahPlayIdx={page.ayahPlayIdx}
-                  stopAudio={audio.stopAudio}
-                  playAyahSequence={recite}
-                />
-
-              ) : (
-                <WordByWordMode
-                  versesGrouped={page.versesGrouped}
-                  surahInfo={page.surahInfo}
-                  translationMap={page.translationMap}
-                  ayahNumMap={page.ayahNumMap}
-                  playingAyah={audio.playingAyah}
-                  playingWordId={audio.playingWordId}
-                  isSequentialPlaying={audio.isSequentialPlaying}
-                  stopAudio={audio.stopAudio}
-                  playWordAudio={audio.playWordAudio}
-                  playAyahAudio={audio.playAyahAudio}
-                  playWordsSequentially={audio.playWordsSequentially}
-                />
-              )}
+              ) : text}
             </div>
 
             {/* Page footer */}
             {!page.loading && (
               <div className="vd-page-footer">
                 <div className="vd-page-turn">
-                  <button className="tqg-btn-ghost" onClick={() => goTo(pageNum - 1)} disabled={pageNum <= 1}>&larr; Previous</button>
-                  <button
-                    className="tqg-btn-ghost"
-                    aria-pressed={pageRead}
-                    onClick={() => setPageRead(togglePage(pageNum))}
-                    title="Counts towards your khatmah"
-                  >
-                    {pageRead ? "✓ Page read" : "Mark as read"}
+                  {turn(sec - 1) && <button className="tqg-btn-ghost" onClick={() => goTo(sec - 1)}>&larr; {turn(sec - 1)}</button>}
+                  <button className="tqg-btn-ghost" aria-pressed={finished} onClick={() => setMarks(saveMark(section.surah, section.to, page.pageOf))}>
+                    {finished ? `✓ ${lastAyah ? "Completed" : "Read till here"} · ${stamp(mark.at)}` : lastAyah ? "Mark surah completed" : "Read till here"}
                   </button>
-                  <button className="tqg-btn-filled" onClick={() => goTo(pageNum + 1)} disabled={pageNum >= TOTAL_PAGES}>Next page &rarr;</button>
+                  {turn(sec + 1) && <button className="tqg-btn-filled" onClick={() => goTo(sec + 1)}>Next: {turn(sec + 1)} &rarr;</button>}
                 </div>
-                <div className="vd-page-footer-num">{toArabicNum(pageNum)}</div>
-                <div style={{ color: "var(--text-muted)", fontSize: "14px", marginTop: "6px", fontFamily: "var(--font-ui)" }}>
-                  {page.groupedBySurah.map((g, i) => (
-                    <span key={i}>{g.surah.englishName}{i < page.groupedBySurah.length - 1 ? " \u00b7 " : ""}</span>
-                  ))}
-                  {" "}&middot; Page {pageNum}
-                  {page.juz > 0 && <> &middot; Juz {page.juz}</>}
+                <div style={{ color: "var(--text-muted)", fontSize: "14px" }}>
+                  {surah.englishName} &middot; Ayah {section.from}–{section.to} &middot; Para {section.para}
                 </div>
                 {page.manzil > 0 && <div className="vd-manzil">{"\u0645\u0646\u0632\u0644"} {toArabicNum(page.manzil)}</div>}
               </div>
@@ -863,7 +892,8 @@ export default function ReadPage() {
         {/* ─── Overlays ─── */}
         <SurahSidebar
           surahs={SURAHS}
-          currentPage={pageNum}
+          current={section.surah}
+          marks={marks}
           onNavigate={navigate}
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}

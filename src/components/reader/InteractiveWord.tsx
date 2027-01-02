@@ -1,9 +1,11 @@
+import { memo, useState } from "react";
 import type { QWord } from "@/types/quran";
 
 interface InteractiveWordProps {
   word: QWord;
+  verseKey: string;
   isActive: boolean;
-  onClick: () => void;
+  onPlay: (word: QWord, verseKey: string) => void;
   showTransliteration?: boolean;
 }
 
@@ -15,19 +17,23 @@ function SpeakerIcon({ size = 10 }: { size?: number }) {
   );
 }
 
-export function InteractiveWord({ word, isActive, onClick, showTransliteration }: InteractiveWordProps) {
+// A section has up to 3,000 words, so the meaning card exists only for the word in use
+export const InteractiveWord = memo(function InteractiveWord({ word, verseKey, isActive, onPlay, showTransliteration }: InteractiveWordProps) {
+  const [hover, setHover] = useState(false);
   return (
     <span>
       <span
         className={`vd-iword ${isActive ? "active" : ""}`}
-        onClick={onClick}
+        onClick={() => onPlay(word, verseKey)}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
       >
         {word.text}
         {showTransliteration && word.transliteration?.text && (
           <span className="vd-translit-inline">{word.transliteration.text}</span>
         )}
 
-        <span className="vd-tip">
+        {(hover || isActive) && <span className="vd-tip">
           {word.translation?.text && (
             <span className="vd-tip-meaning">{word.translation.text}</span>
           )}
@@ -38,9 +44,9 @@ export function InteractiveWord({ word, isActive, onClick, showTransliteration }
             <SpeakerIcon size={10} />
             {isActive ? "Playing..." : "Tap to listen"}
           </span>
-        </span>
+        </span>}
       </span>
       {" "}
     </span>
   );
-}
+});

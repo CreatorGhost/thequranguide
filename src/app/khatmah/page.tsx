@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { loadKhatmah, localDay, saveKhatmah, type KhatmahData } from "@/lib/khatmah";
+import { clearMarks, loadKhatmah, localDay, saveKhatmah, type KhatmahData } from "@/lib/khatmah";
+import { ContinueCard } from "@/components/reader/ContinueCard";
 import { JUZ } from "@/data/juz";
 import { SURAHS } from "@/data/surahs";
 import { PageLayout } from "@/components/layout/PageLayout";
@@ -195,6 +196,7 @@ export default function KhatmahPage() {
     if (confirmed) {
       const fresh: KhatmahData = { pagesRead: [], dailyGoal: data.dailyGoal, readDates: [] };
       saveKhatmah(fresh);
+      clearMarks();
       setData(fresh);
     }
   }, [data.dailyGoal]);
@@ -500,6 +502,7 @@ export default function KhatmahPage() {
             <p className="text-sm" style={{ color: "var(--tqg-text-muted)" }}>
               Track your journey through the complete Quran
             </p>
+            <div className="mt-8"><ContinueCard /></div>
           </div>
 
           {/* Tab Toggle */}

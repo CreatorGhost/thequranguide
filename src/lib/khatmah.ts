@@ -1,3 +1,5 @@
+import { pressMark, type Marks } from "@/data/reading";
+
 /** Reading progress shared by the khatmah page and the reader. Stored on this device. */
 export interface KhatmahData {
   pagesRead: number[];
@@ -24,12 +26,27 @@ export function saveKhatmah(data: KhatmahData) {
   localStorage.setItem(KEY, JSON.stringify(data));
 }
 
-/** Marks or unmarks a page and returns whether it is now read */
-export function togglePage(page: number): boolean {
+const MARKS = "tqg-marks";
+
+export function loadMarks(): Marks {
+  try {
+    return JSON.parse(localStorage.getItem(MARKS) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+export const clearMarks = () => localStorage.removeItem(MARKS);
+
+/** "Read till here": saves or takes back the marker, and keeps the khatmah pages in step */
+export function saveMark(surah: number, ayah: number, pageOf: number[]): Marks {
   const data = loadKhatmah();
-  const read = !data.pagesRead.includes(page);
-  const pagesRead = read ? [...data.pagesRead, page] : data.pagesRead.filter((p) => p !== page);
-  const readDates = read ? [...new Set([...data.readDates, localDay()])] : data.readDates;
-  saveKhatmah({ ...data, pagesRead, readDates });
-  return read;
+  const { marks, add, remove } = pressMark(loadMarks(), surah, ayah, pageOf, (p) => data.pagesRead.includes(p));
+  localStorage.setItem(MARKS, JSON.stringify(marks));
+  saveKhatmah({
+    ...data,
+    pagesRead: [...data.pagesRead.filter((p) => !remove.includes(p)), ...add],
+    readDates: marks[surah] ? [...new Set([...data.readDates, localDay()])] : data.readDates,
+  });
+  return marks;
 }
