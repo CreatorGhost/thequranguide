@@ -2,6 +2,7 @@ import { Amiri_400Regular } from "@expo-google-fonts/amiri/400Regular";
 import { EBGaramond_500Medium } from "@expo-google-fonts/eb-garamond/500Medium";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
+import Feather from "@expo/vector-icons/Feather";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -21,6 +22,7 @@ export default function RootLayout() {
     Garamond: EBGaramond_500Medium,
     Inter: Inter_400Regular,
     InterMedium: Inter_500Medium,
+    ...Feather.font, // the bookmark inside the Arabic text
   });
   const [ready, setReady] = useState(false);
   const show = ready && (fonts || !!fontError);

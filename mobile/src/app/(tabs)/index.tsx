@@ -1,20 +1,24 @@
+import Feather from "@expo/vector-icons/Feather";
 import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
+import { lastMark, stamp } from "@content/reading";
 import { getCuratedSurahNumbers } from "@content/surah-insights";
 import { BISMILLAH, surahInfo } from "@/lib/quran";
 import { day, useSettings } from "@/lib/settings";
 import { DisplaySheet } from "@/ui/DisplaySheet";
 import { Button, Card, IconButton, Progress, Screen } from "@/ui/kit";
-import { Arabic, T } from "@/ui/theme";
+import { Arabic, T, useColors } from "@/ui/theme";
 
 const POPULAR = [36, 67, 18, 55];
 
 export default function Home() {
   const { s } = useSettings();
+  const c = useColors();
   const [display, setDisplay] = useState(false);
   const last = s.last ?? { surah: 1, ayah: 1 };
   const info = surahInfo(last.surah);
+  const read = lastMark(s.marks);
   const today = Object.values(s.pages).filter((d) => d === day()).length;
 
   return (
@@ -28,6 +32,18 @@ export default function Home() {
         </T>
         <Button title={s.last ? "Continue reading" : "Start reading"} icon="book-open" onPress={() => router.push(`/read/${last.surah}?ayah=${last.ayah}`)} />
       </Card>
+
+      {read && (
+        <View style={{ marginTop: 20 }}>
+          <Card onPress={() => router.push(`/read/${read.surah}?ayah=${read.mark.ayah}`)} style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <Feather name="bookmark" size={22} color={c.gold} />
+            <View style={{ flex: 1 }}>
+              <T v="label">Read till {surahInfo(read.surah).englishName} {read.surah}:{read.mark.ayah}</T>
+              <T v="small" c="muted">{stamp(read.mark.at)}</T>
+            </View>
+          </Card>
+        </View>
+      )}
 
       <View style={{ marginTop: 20 }}>
         <Card onPress={() => router.push("/progress")} style={{ gap: 12 }}>

@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import type { Reciter } from "./quran";
+import { pressMark, type Marks } from "@content/reading";
+import { loadSurah, type Reciter } from "./quran";
 
 export type ThemeName = "dark" | "light" | "sepia";
 export type ReadMode = "translation" | "arabic" | "words";
@@ -14,9 +15,11 @@ export interface Settings {
   goal: number;
   /** page → day it was read, "YYYY-MM-DD" */
   pages: Record<string, string>;
+  /** surah → where "Read till here" was last pressed */
+  marks: Marks;
 }
 
-const DEFAULTS: Settings = { theme: "dark", textScale: 1, mode: "translation", reciter: "alafasy", last: null, goal: 4, pages: {} };
+const DEFAULTS: Settings = { theme: "dark", textScale: 1, mode: "translation", reciter: "alafasy", last: null, goal: 4, pages: {}, marks: {} };
 const KEY = "quran-guide-settings";
 
 const Ctx = createContext<{ s: Settings; set: (p: Partial<Settings>) => void }>({ s: DEFAULTS, set: () => {} });
@@ -48,8 +51,19 @@ export function SettingsProvider({ children, onReady }: { children: ReactNode; o
 export const day = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export function streak(pages: Record<string, string>, today = new Date()) {
-  const days = new Set(Object.values(pages));
+/** What changes when "Read till here" is pressed: the marker, and the pages it finishes or takes back */
+export function pressed(s: Settings, surah: number, ayah: number): Partial<Settings> {
+  const { marks, add, remove } = pressMark(s.marks, surah, ayah, loadSurah(surah).verses.map((v) => v.page), (p) => !!s.pages[p]);
+  const pages = { ...s.pages };
+  for (const p of remove) delete pages[p];
+  for (const p of add) pages[p] = day();
+  return { marks, pages };
+}
+
+/** Days with any reading */
+export const readDays = (s: Settings) => new Set([...Object.values(s.pages), ...Object.values(s.marks).map((m) => day(new Date(m.at)))]);
+
+export function streak(days: Set<string>, today = new Date()) {
   const d = new Date(today);
   if (!days.has(day(d))) d.setDate(d.getDate() - 1); // today isn't over yet
   let n = 0;

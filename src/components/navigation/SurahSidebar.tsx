@@ -2,21 +2,21 @@
 
 import { useState, useRef, useEffect } from "react";
 import type { SurahInfo } from "@/types/quran";
+import { markText, type Marks } from "@/data/reading";
 import { plain } from "@/lib/utils";
 
 interface SurahSidebarProps {
   surahs: SurahInfo[];
-  currentPage: number;
+  current: number;
+  marks: Marks;
   onNavigate: (to: { surah: number }) => void;
   isOpen: boolean;
   onClose: () => void;
 }
 
-export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose }: SurahSidebarProps) {
+export function SurahSidebar({ surahs, current, marks, onNavigate, isOpen, onClose }: SurahSidebarProps) {
   const [filter, setFilter] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
-
-  const currentSurah = surahs.findLast((s) => s.startPage <= currentPage);
 
   const filtered = filter
     ? surahs.filter(
@@ -28,11 +28,11 @@ export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose 
     : surahs;
 
   useEffect(() => {
-    if (isOpen && currentSurah && listRef.current) {
-      const el = listRef.current.querySelector(`[data-surah="${currentSurah.number}"]`);
+    if (isOpen && listRef.current) {
+      const el = listRef.current.querySelector(`[data-surah="${current}"]`);
       if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
     }
-  }, [isOpen, currentSurah]);
+  }, [isOpen, current]);
 
   if (!isOpen) return null;
 
@@ -93,7 +93,7 @@ export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose 
         {/* List */}
         <div ref={listRef} style={{ flex: 1, overflowY: "auto", padding: "8px 0" }}>
           {filtered.map((s) => {
-            const isCurrent = currentSurah?.number === s.number;
+            const isCurrent = current === s.number;
             return (
               <button
                 key={s.number}
@@ -142,6 +142,7 @@ export function SurahSidebar({ surahs, currentPage, onNavigate, isOpen, onClose 
                   <div style={{ fontSize: "14px", color: "var(--text-muted)" }}>
                     {s.englishNameTranslation} &middot; {s.numberOfAyahs} ayahs &middot; {s.revelationType}
                   </div>
+                  {marks[s.number] && <div style={{ fontSize: "14px", color: "var(--accent)" }}>{markText(s.number, marks[s.number])}</div>}
                 </div>
               </button>
             );

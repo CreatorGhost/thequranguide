@@ -1,4 +1,6 @@
 import type { Ayah, QVerse, AyahPlayData, SurahGroup } from "@/types/quran";
+import type { Mark } from "@/data/reading";
+import { ReadMark } from "./ReadMark";
 import { SurahBanner } from "./SurahBanner";
 import { AyahNumber } from "./AyahNumber";
 import { InteractiveWord } from "./InteractiveWord";
@@ -23,6 +25,8 @@ interface ReadingModeProps {
   playWordAudio: (word: QWord, verseKey: string) => void;
   playAyahSequence: (startIdx: number, ayahDataList: AyahPlayData[]) => void;
   showTransliteration?: boolean;
+  mark?: Mark;
+  onMark: (ayah: number) => void;
 }
 
 export function ReadingMode({
@@ -36,12 +40,14 @@ export function ReadingMode({
   playWordAudio,
   playAyahSequence,
   showTransliteration,
+  mark,
+  onMark,
 }: ReadingModeProps) {
   return (
     <>
       <div className="vd-hint">
         <SpeakerIcon size={13} />
-        <span>Tap any word to hear its pronunciation &middot; Tap the ayah number to play line-by-line from that point</span>
+        <span>Tap a word to hear it &middot; Tap an ayah number to listen from there &middot; Tap the bookmark to save &ldquo;Read till here&rdquo;</span>
       </div>
 
       {groupedBySurah.map((group, gi) => {
@@ -58,13 +64,13 @@ export function ReadingMode({
                 const verse = verseByKey.get(verseKey);
                 const isAyahPlaying = playingAyah === ayah.number;
 
-                if (verse && verse.words) {
+                if (verse) {
                   return (
                     <span key={ayah.number} id={`ayah-${ayah.surah.number}-${ayah.numberInSurah}`} className={isAyahPlaying ? "vd-ayah-playing" : ""}>
                       {verse.words.map((word) => {
                         if (word.char_type_name === "end") {
                           return (
-                            <span key={word.id}>
+                            <span key={word.id} style={{ whiteSpace: "nowrap" }}>
                               {" "}
                               <AyahNumber
                                 numberInSurah={ayah.numberInSurah}
@@ -75,6 +81,7 @@ export function ReadingMode({
                                     : playAyahSequence(ayahPlayIdx.get(ayah.number) ?? 0, pageAyahPlayData)
                                 }
                               />
+                              <ReadMark inline ayah={ayah.numberInSurah} mark={mark} onMark={onMark} />
                               {" "}
                             </span>
                           );
@@ -85,7 +92,8 @@ export function ReadingMode({
                             key={word.id}
                             word={word}
                             isActive={playingWordId === word.id}
-                            onClick={() => playWordAudio(word, verseKey)}
+                            verseKey={verseKey}
+                            onPlay={playWordAudio}
                             showTransliteration={showTransliteration}
                           />
                         );
@@ -94,27 +102,9 @@ export function ReadingMode({
                   );
                 }
 
-                return (
-                  <span key={ayah.number} id={`ayah-${ayah.surah.number}-${ayah.numberInSurah}`} className={isAyahPlaying ? "vd-ayah-playing" : ""}>
-                    {ayah.text}{" "}
-                    <AyahNumber
-                      numberInSurah={ayah.numberInSurah}
-                      isPlaying={isAyahPlaying}
-                      onToggle={() =>
-                        isAyahPlaying
-                          ? stopAudio()
-                          : playAyahSequence(ayahPlayIdx.get(ayah.number) ?? 0, pageAyahPlayData)
-                      }
-                    />{" "}
-                  </span>
-                );
+                return null;
               })}
             </div>
-
-            {gi < groupedBySurah.length - 1 &&
-              !groupedBySurah[gi + 1].ayahs[0]?.numberInSurah && (
-                <div className="vd-surah-divider" />
-              )}
           </div>
         );
       })}

@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { FlatList, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { JUZ } from "@content/juz";
+import { markText } from "@content/reading";
+import { useSettings } from "@/lib/settings";
 import { SURAHS, surahInfo } from "@/lib/quran";
 import { Segments, SurahRow } from "@/ui/kit";
 import { FONT, T, useColors } from "@/ui/theme";
@@ -24,6 +26,7 @@ function find(q: string) {
 export default function QuranIndex() {
   const c = useColors();
   const { top } = useSafeAreaInsets();
+  const { marks } = useSettings().s;
   const [tab, setTab] = useState<"surah" | "juz">("surah");
   const [q, setQ] = useState("");
   const rows = useMemo(() => find(q), [q]);
@@ -32,7 +35,7 @@ export default function QuranIndex() {
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 12 }}>
       <View style={{ paddingHorizontal: 20, gap: 16, paddingBottom: 12 }}>
         <T v="title" accessibilityRole="header" style={{ minHeight: 48 }}>Quran</T>
-        <Segments value={tab} onChange={setTab} options={[["surah", "Surah"], ["juz", "Juz"]]} />
+        <Segments value={tab} onChange={setTab} options={[["surah", "Surah"], ["juz", "Para"]]} />
         {tab === "surah" && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, borderRadius: 12, paddingHorizontal: 14 }}>
             <Feather name="search" size={18} color={c.muted} />
@@ -55,7 +58,7 @@ export default function QuranIndex() {
           keyboardShouldPersistTaps="handled"
           initialNumToRender={12}
           renderItem={({ item }) => (
-            <SurahRow n={item.n} note={item.ayah ? `Ayah ${item.ayah}` : undefined} onPress={() => router.push(`/read/${item.n}${item.ayah ? `?ayah=${item.ayah}` : ""}`)} />
+            <SurahRow n={item.n} note={item.ayah ? `Ayah ${item.ayah}` : marks[item.n] && markText(item.n, marks[item.n])} highlight={!item.ayah && !!marks[item.n]} onPress={() => router.push(`/read/${item.n}${item.ayah ? `?ayah=${item.ayah}` : ""}`)} />
           )}
           ListEmptyComponent={<T c="muted" style={{ padding: 20 }}>Nothing matches “{q}”.</T>}
         />
@@ -72,7 +75,7 @@ export default function QuranIndex() {
             >
               <T v="label" c="gold" style={{ width: 32, textAlign: "center" }}>{j.number}</T>
               <View>
-                <T v="label">Juz {j.number}</T>
+                <T v="label">Para {j.number}</T>
                 <T v="small" c="muted">Starts at {surahInfo(j.startSurah).englishName} {j.startSurah}:{j.startAyah}</T>
               </View>
             </Pressable>

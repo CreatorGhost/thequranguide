@@ -44,7 +44,7 @@ export function JuzDropdown({ juzData, surahs, currentJuz, onNavigate }: JuzDrop
         onMouseEnter={(e) => { e.currentTarget.style.color = "var(--accent)"; }}
         onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-muted)"; }}
       >
-        Juz {currentJuz} <span style={{ fontSize: "14px", marginTop: "1px" }}>&#9662;</span>
+        Para {currentJuz} <span style={{ fontSize: "14px", marginTop: "1px" }}>&#9662;</span>
       </button>
 
       {open && (
@@ -85,7 +85,7 @@ export function JuzDropdown({ juzData, surahs, currentJuz, onNavigate }: JuzDrop
                 }}
               >
                 <span style={{ fontSize: "14px", color: isCurrent ? "var(--accent)" : "var(--text)", fontWeight: isCurrent ? 600 : 400 }}>
-                  Juz {j.number}
+                  Para {j.number}
                 </span>
                 <span style={{ fontSize: "14px", color: "var(--text-muted)" }}>
                   {getSurahName(j.startSurah)} {j.startSurah}:{j.startAyah}

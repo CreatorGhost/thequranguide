@@ -43,7 +43,7 @@ docker compose up    # site on :80 (nginx) and :3000, API on :8000, docs at :800
 | `src/app/*/page.tsx` | Pages: home, read, insights, insights/[surah], learn, quiz, dua, khatmah, search |
 | `src/components/layout/` | `PageLayout`, `Navbar`, `Footer`, used by every page except `/read` |
 | `src/components/reader/` | The three reading modes |
-| `src/hooks/` | `useQuranPage` (page data), `useAudio`, `useSurahInsight` |
+| `src/hooks/` | `useSection` (the reader's text), `useAudio`, `useSurahInsight` |
 | `src/data/` | Surah and juz tables, hand-written insights (`surah-insights.ts`) |
 | `src/styles/theme.css` | All colours, one block per theme (dark, light, sepia). `--tqg-*` for the site, the rest for the reader |
 | `src/styles/design-system.css` | Shared `tqg-*` classes: buttons, cards, Arabic text |
@@ -58,8 +58,11 @@ docker compose up    # site on :80 (nginx) and :3000, API on :8000, docs at :800
 - Other translations (UR, FR, TR, ID, ES): api.alquran.cloud, called from the browser
 - Ayah audio: cdn.islamic.network. Word audio: audio.qurancdn.com
 - Tafsir excerpts: spa5k/tafsir_api on jsDelivr. The slug `en-tafisr-ibn-kathir` is misspelled upstream, so don't "fix" it.
-- Moving around: a new reader page starts at the top, and the page, surah, search, filter or open section is kept in the address so refresh and Back work. Sections inside a page use `src/hooks/useOpenSection.ts`. Never call `history.replaceState` directly in a mount effect: Next.js isn't ready yet and Back stops working. When testing Back, check what is on screen, not only the address
-- User data: `localStorage` only (`tqg-last-page`, `tqg-translation-lang`, `tqg-theme`, `tqg-text-scale`, `tqg-khatmah` (read and written through `src/lib/khatmah.ts`; the reader's "Mark as read" uses it too), `tqg-view-mode`, `tqg-reciter`, `tqg-ramadan-progress`, `tqg-vocab`, `tqg-sm2-data`)
+- Reader pages: one page is a **section**, a surah or the part of it inside one para. Pages turn nowhere else (the owner's rule). `src/data/reading.ts` defines sections and the "Read till here" marker for both the website and the app; run `node scripts/check-reading.mjs` after touching it or `src/data/juz.ts`
+- Para boundaries follow South Asian mushafs (`src/data/juz.ts` says which differ and the source). The `juz` field in `data/quran` is the Madinah division; don't use it for paras. "Page" numbers are still the 604-page Madinah mushaf and khatmah counts those
+- A section has up to 3,000 words. Don't give every word hidden elements (the meaning card is created on hover or tap): phones stop drawing the text
+- Moving around: a new reader section starts at the top, and the ayah, surah, search, filter or open section is kept in the address so refresh and Back work. Sections inside a page use `src/hooks/useOpenSection.ts`. Never call `history.replaceState` directly in a mount effect: Next.js isn't ready yet and Back stops working. When testing Back, check what is on screen, not only the address
+- User data: `localStorage` only (`tqg-last-place`, `tqg-translation-lang`, `tqg-theme`, `tqg-text-scale`, `tqg-khatmah` and `tqg-marks` (both through `src/lib/khatmah.ts`; pressing "Read till here" updates the two together), `tqg-view-mode`, `tqg-reciter`, `tqg-ramadan-progress`, `tqg-vocab`, `tqg-sm2-data`)
 
 ## Android app (`mobile/`)
 
@@ -71,6 +74,7 @@ npx expo start --port 8081                       # code server
 npx expo run:android                             # build and install on an emulator or phone
 ```
 
+- Every `Arabic` or icon nested inside the reader's Arabic text needs the same explicit `lineHeight`. Android sizes the block by the smallest one and silently cuts off the last lines (versions up to 0.3.0 lost text on 37 pages in Arabic mode). `mobile/checks/arabic-layout.tsx` measures the whole Quran
 - Locked-screen recitation (`mobile/src/lib/audio.tsx`): call `setActiveForLockScreen` once, then only `updateLockScreenMetadata`. Calling it again for each ayah makes Android stop the new one
 - It shares content with the website through `mobile/metro.config.js`: surah names, juz, insights and duas come from `src/data/`. Import them as `@content/...`.
 - The Quran text ships inside the app, from `data/quran/`.

@@ -1,5 +1,6 @@
 import { PageLayout } from "@/components/layout/PageLayout";
 import Link from "next/link";
+import { ContinueCard } from "@/components/reader/ContinueCard";
 import { SURAHS } from "@/data/surahs";
 import { BISMILLAH } from "@/lib/utils";
 import { getCuratedSurahNumbers } from "@/data/surah-insights";
@@ -8,7 +9,7 @@ import { getCuratedSurahNumbers } from "@/data/surah-insights";
 const POPULAR = [1, 18, 36, 55, 56, 67, 93, 112];
 
 const FEATURES = [
-  { href: "/read", title: "Read and listen", text: "All 604 pages in clear Indo-Pak script. Tap a word for its meaning and sound, or play whole ayahs with one of three reciters." },
+  { href: "/read", title: "Read and listen", text: "The whole Quran in clear Indo-Pak script. Mark where you stopped, with the date and time. Tap a word for its meaning and sound, or play whole ayahs with one of three reciters." },
   { href: "/insights", title: "Surah insights", text: "The story and message of a surah in plain words. In-depth guides for a growing set, tafsir excerpts for the rest." },
   { href: "/learn", title: "Learn Arabic", text: "Vocabulary flashcards, word roots and simple grammar, taken from the Quran." },
   { href: "/khatmah", title: "Track your khatmah", text: "Daily goals, streaks and a 30-day Ramadan plan. Your progress stays on your device." },
@@ -48,6 +49,7 @@ export default function Home() {
           <Link href="/read" className="tqg-btn-filled px-8 py-3">Open the Quran</Link>
           <Link href="/insights" className="tqg-btn-ghost px-8 py-3">Explore insights</Link>
         </div>
+        <div className="mt-8"><ContinueCard /></div>
       </section>
 
       {/* Straight into a surah */}

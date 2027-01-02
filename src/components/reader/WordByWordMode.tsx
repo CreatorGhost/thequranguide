@@ -1,5 +1,7 @@
 import type { Ayah, QWord, VersesGroup } from "@/types/quran";
 import { toArabicNum } from "@/lib/utils";
+import type { Mark } from "@/data/reading";
+import { ReadMark } from "./ReadMark";
 import { SurahBanner } from "./SurahBanner";
 
 function PlayIcon({ size = 10 }: { size?: number }) {
@@ -14,14 +16,6 @@ function StopIcon({ size = 10 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
       <rect x="4" y="4" width="16" height="16" rx="2" />
-    </svg>
-  );
-}
-
-function SpeakerIcon({ size = 12 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M15.54 8.46a5 5 0 010 7.07" />
     </svg>
   );
 }
@@ -46,6 +40,8 @@ interface WordByWordModeProps {
   playWordAudio: (word: QWord, verseKey: string) => void;
   playAyahAudio: (globalAyahNum: number) => void;
   playWordsSequentially: (words: QWord[], verseKey: string) => void;
+  mark?: Mark;
+  onMark: (ayah: number) => void;
 }
 
 function isRtlText(text: string): boolean {
@@ -64,6 +60,8 @@ export function WordByWordMode({
   playWordAudio,
   playAyahAudio,
   playWordsSequentially,
+  mark,
+  onMark,
 }: WordByWordModeProps) {
   return (
     <>
@@ -124,9 +122,6 @@ export function WordByWordMode({
                           className={`vd-word-card ${isWordPlaying ? "playing" : ""}`}
                           onClick={() => playWordAudio(word, verse.verse_key)}
                         >
-                          <div className="vd-word-card-speaker">
-                            <SpeakerIcon size={10} />
-                          </div>
                           <div className="vd-word-arabic">{word.text}</div>
                           {word.transliteration?.text && (
                             <div className="vd-word-translit">{word.transliteration.text}</div>
@@ -146,6 +141,7 @@ export function WordByWordMode({
                       {translation}
                     </div>
                   )}
+                  <ReadMark ayah={verseNum} mark={mark} onMark={onMark} />
                 </div>
               );
             })}

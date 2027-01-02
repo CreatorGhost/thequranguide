@@ -1,10 +1,12 @@
+import Feather from "@expo/vector-icons/Feather";
+import { SECTIONS, sectionIndex, sectionName, stamp, type Mark } from "@content/reading";
 import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, useWindowDimensions, View, type ListViewToken } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAudio } from "@/lib/audio";
 import { arabicNumber, BISMILLAH, GAP, loadSurah, RECITERS, surahInfo, type Verse } from "@/lib/quran";
-import { day, useSettings, type ReadMode } from "@/lib/settings";
+import { pressed, useSettings, type ReadMode } from "@/lib/settings";
 import { DisplaySheet } from "@/ui/DisplaySheet";
 import { Button, IconButton, Sheet } from "@/ui/kit";
 import { Arabic, T, useColors } from "@/ui/theme";
@@ -25,28 +27,36 @@ function Surah({ n, from }: { n: number; from: number }) {
   const { s, set } = useSettings();
   const audio = useAudio();
   const info = surahInfo(n);
-  const verses = useMemo(() => loadSurah(n).verses, [n]);
+  const all = useMemo(() => loadSurah(n).verses, [n]);
+  // One section shows at a time: the surah, or the part of it inside one para
+  const [sec, setSec] = useState(() => sectionIndex(n, Math.min(from, info.numberOfAyahs)));
+  const section = SECTIONS[sec];
+  const verses = useMemo(() => all.slice(section.from - 1, section.to), [all, section]);
+  const mark = s.marks[n];
   const list = useRef<FlatList<Block>>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [display, setDisplay] = useState(false);
   const [at, setAt] = useState(Math.min(from, info.numberOfAyahs));
 
   const blocks = useMemo<Block[]>(() => {
-    const ends = (i: number) => (i === verses.length - 1 || verses[i + 1].page !== verses[i].page ? verses[i].page : null);
+    const ends = (i: number) => ((all[verses[i].n]?.page ?? surahInfo(n + 1)?.startPage) !== verses[i].page ? verses[i].page : null);
     if (s.mode !== "arabic") return verses.map((v, i) => ({ key: String(v.n), verses: [v], endOfPage: ends(i) }));
     const out: Block[] = [];
     verses.forEach((v, i) => {
-      if (!i || verses[i - 1].page !== v.page) out.push({ key: `p${v.page}`, verses: [], endOfPage: v.page });
+      // A marker closes its block, so its date shows right under the ayah
+      if (!i || verses[i - 1].page !== v.page || verses[i - 1].n === mark?.ayah) out.push({ key: `a${v.n}`, verses: [], endOfPage: null });
       out[out.length - 1].verses.push(v);
+      out[out.length - 1].endOfPage = ends(i);
     });
     return out;
-  }, [verses, s.mode]);
+  }, [all, verses, n, s.mode, mark?.ayah]);
   const indexOf = useCallback((ayah: number) => Math.max(0, blocks.findIndex((b) => b.verses[b.verses.length - 1].n >= ayah)), [blocks]);
 
   // Verses differ in height, so jumping to number 255 lands in the wrong place. The list starts
   // at the wanted verse instead, and earlier verses are added above it when the reader scrolls up.
-  const [first, setFirst] = useState(() => ({ mode: s.mode, index: indexOf(from) }));
-  if (first.mode !== s.mode) setFirst({ mode: s.mode, index: indexOf(at) });
+  const [first, setFirst] = useState(() => ({ mode: s.mode, sec, index: indexOf(from) }));
+  if (first.mode !== s.mode || first.sec !== sec) setFirst({ mode: s.mode, sec, index: indexOf(at) });
+  const showSection = (i: number) => { setAt(SECTIONS[i].from); setSec(i); };
   const start = first.index;
   const shown = useMemo(() => blocks.slice(start), [blocks, start]);
 
@@ -68,6 +78,7 @@ function Surah({ n, from }: { n: number; from: number }) {
   const reciting = playingAyah !== null && !audio.playing?.word;
   useEffect(() => {
     if (reciting && playingAyah) {
+      if (playingAyah > section.to) return showSection(sectionIndex(n, playingAyah)); // the recitation moved into the next para
       const index = indexOf(playingAyah) - start;
       if (index >= 0) list.current?.scrollToIndex({ index, viewPosition: 0.1, animated: true });
     }
@@ -82,11 +93,10 @@ function Surah({ n, from }: { n: number; from: number }) {
     // Keep the tapped word above the sheet
     if (y && y > height * 0.5) list.current?.scrollToOffset({ offset: offset.current + y - height * 0.4, animated: true });
   }, [audio, n, height]);
-  const togglePage = useCallback((page: number) => {
-    const pages = { ...s.pages };
-    if (pages[page]) delete pages[page]; else pages[page] = day();
-    set({ pages });
-  }, [s.pages, set]);
+  const onMark = useCallback((ayah: number) => set(pressed(s, n, ayah)), [s.marks, s.pages, n, set]); // eslint-disable-line react-hooks/exhaustive-deps
+  const finished = mark?.ayah === section.to;
+  const lastAyah = section.to === info.numberOfAyahs;
+  const next = SECTIONS[sec + 1];
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -94,13 +104,13 @@ function Surah({ n, from }: { n: number; from: number }) {
         <IconButton name="arrow-left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
         <View style={{ flex: 1, alignItems: "center", paddingVertical: 8 }}>
           <T v="label">{info.englishName}</T>
-          <T v="small" c="muted">Ayah {at} of {info.numberOfAyahs}</T>
+          <T v="small" c="muted">Ayah {at} of {info.numberOfAyahs} · Para {section.para}</T>
         </View>
         <IconButton name="sliders" label="Reading settings" onPress={() => setDisplay(true)} />
       </View>
 
       <FlatList
-        key={s.mode}
+        key={`${s.mode}:${sec}`}
         ref={list}
         data={shown}
         onStartReached={() => start > 0 && setFirst((f) => ({ ...f, index: Math.max(0, f.index - 10) }))}
@@ -119,7 +129,11 @@ function Surah({ n, from }: { n: number; from: number }) {
         viewabilityConfig={{ itemVisiblePercentThreshold: 20 }}
         contentContainerStyle={{ paddingBottom: bottom + 110 }}
         ListHeaderComponent={start > 0 ? undefined :
-          <View style={{ alignItems: "center", paddingTop: 28, paddingBottom: 12 }}>
+          section.from > 1 ? (
+            <View style={{ padding: 20 }}>
+              <Button quiet icon="arrow-left" title={`Para ${SECTIONS[sec - 1].para}`} onPress={() => showSection(sec - 1)} />
+            </View>
+          ) : <View style={{ alignItems: "center", paddingTop: 28, paddingBottom: 12 }}>
             <Arabic name size={46}>{info.name}</Arabic>
             <T v="small" c="muted">{info.englishNameTranslation} · {info.revelationType}</T>
             {n !== 1 && n !== 9 && <Arabic size={28} style={{ marginTop: 12 }}>{BISMILLAH}</Arabic>}
@@ -135,15 +149,20 @@ function Surah({ n, from }: { n: number; from: number }) {
             done={item.endOfPage ? !!s.pages[item.endOfPage] : false}
             onWord={onWord}
             onAyah={(a) => audio.playAyah(n, a)}
-            onPage={togglePage}
+            mark={item.verses.some((v) => v.n === mark?.ayah) ? mark : undefined}
+            onMark={onMark}
           />
         )}
         ListFooterComponent={
-          n < 114 ? (
-            <View style={{ padding: 20 }}>
-              <Button quiet title={`Next: ${surahInfo(n + 1).englishName}`} onPress={() => router.replace(`/read/${n + 1}`)} />
-            </View>
-          ) : undefined
+          <View style={{ padding: 20, gap: 12 }}>
+            <Button
+              quiet
+              icon={finished ? "check" : "bookmark"}
+              title={finished ? `${lastAyah ? "Completed" : "Read till here"} · ${stamp(mark.at)}` : lastAyah ? "Mark surah completed" : "Read till here"}
+              onPress={() => onMark(section.to)}
+            />
+            {next && <Button title={`Next: ${sectionName(sec + 1, n)}`} onPress={() => (next.surah === n ? showSection(sec + 1) : router.replace(`/read/${next.surah}`))} />}
+          </View>
         }
       />
 
@@ -158,7 +177,7 @@ function Surah({ n, from }: { n: number; from: number }) {
         </View>
       )}
 
-      <WordSheet surah={n} verses={verses} pick={pick} onPick={onWord} onClose={() => { setPick(null); audio.stop(); }} />
+      <WordSheet surah={n} verses={all} pick={pick} onPick={onWord} onClose={() => { setPick(null); audio.stop(); }} />
       <DisplaySheet reader open={display} onClose={() => setDisplay(false)} />
     </View>
   );
@@ -166,10 +185,11 @@ function Surah({ n, from }: { n: number; from: number }) {
 
 interface BlockProps {
   block: Block; mode: ReadMode; scale: number; active: number | null; picked: Pick | null; done: boolean;
-  onWord: (ayah: number, word: number, y?: number) => void; onAyah: (ayah: number) => void; onPage: (page: number) => void;
+  mark?: Mark;
+  onWord: (ayah: number, word: number, y?: number) => void; onAyah: (ayah: number) => void; onMark: (ayah: number) => void;
 }
 
-const BlockView = memo(function BlockView({ block, mode, scale, active, picked, done, onWord, onAyah, onPage }: BlockProps) {
+const BlockView = memo(function BlockView({ block, mode, scale, active, picked, done, mark, onWord, onAyah, onMark }: BlockProps) {
   const c = useColors();
   const size = Math.round(30 * scale);
   const v = block.verses[0];
@@ -178,7 +198,7 @@ const BlockView = memo(function BlockView({ block, mode, scale, active, picked, 
     <View>
       {mode === "words" ? (
         <View style={{ paddingHorizontal: 16, paddingVertical: 20, backgroundColor: active ? c.tint : undefined }}>
-          <AyahBar v={v} onAyah={onAyah} />
+          <AyahBar v={v} onAyah={onAyah} marked={!!mark} onMark={onMark} />
           <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 }}>
             {v.words.map((w, i) => (
               <Pressable
@@ -198,7 +218,7 @@ const BlockView = memo(function BlockView({ block, mode, scale, active, picked, 
         </View>
       ) : (
         <View style={{ paddingHorizontal: 20, paddingVertical: mode === "arabic" ? 8 : 20, backgroundColor: active && mode !== "arabic" ? c.tint : undefined, direction: mode === "arabic" ? "rtl" : "ltr" }}>
-          {mode === "translation" && <AyahBar v={v} onAyah={onAyah} />}
+          {mode === "translation" && <AyahBar v={v} onAyah={onAyah} marked={!!mark} onMark={onMark} />}
           <Arabic size={size} style={{ textAlign: mode === "arabic" ? "justify" : "right", lineHeight: Math.round(size * 2.1) }}>
             {block.verses.map((x) => (
               <Arabic key={x.n} size={size} style={{ lineHeight: Math.round(size * 2.1), color: active === x.n ? c.gold : c.quran }}>
@@ -212,36 +232,47 @@ const BlockView = memo(function BlockView({ block, mode, scale, active, picked, 
                     {w[0] + GAP}
                   </Arabic>
                 ))}
-                <Arabic size={Math.round(size * 0.8)} onPress={() => onAyah(x.n)} style={{ fontFamily: "Amiri", color: c.gold }}>{`﴿${arabicNumber(x.n)}﴾${GAP}`}</Arabic>
+                <Arabic size={Math.round(size * 0.8)} onPress={() => onAyah(x.n)} style={{ fontFamily: "Amiri", lineHeight: Math.round(size * 2.1), color: c.gold }}>{`﴿${arabicNumber(x.n)}﴾${GAP}`}</Arabic>
+                {mode === "arabic" && (
+                  // Must have the text's own line height: Android sizes the whole block by the smallest one and cuts off the last lines
+                  <Arabic
+                    size={Math.round(size * 0.7)}
+                    onPress={() => onMark(x.n)}
+                    accessibilityLabel={`Read till here, ayah ${x.n}`}
+                    style={{ fontFamily: "feather", lineHeight: Math.round(size * 2.1), color: mark?.ayah === x.n ? c.gold : c.muted }}
+                  >
+                    {String.fromCodePoint(Feather.glyphMap.bookmark as number) + GAP}
+                  </Arabic>
+                )}
               </Arabic>
             ))}
           </Arabic>
           {mode === "translation" && <T v="meaning" c="soft" style={{ marginTop: 12, fontSize: 19 * scale, lineHeight: 28 * scale }}>{v.en}</T>}
         </View>
       )}
-      {block.endOfPage ? (
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: done }}
-          accessibilityLabel={`Page ${block.endOfPage} read`}
-          onPress={() => onPage(block.endOfPage!)}
-          style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingHorizontal: 20 }}
-        >
-          <View style={{ flex: 1, height: 1, backgroundColor: c.line }} />
-          <T v="small" c={done ? "gold" : "muted"}>{done ? `Page ${block.endOfPage} · Read` : `Page ${block.endOfPage} · Mark as read`}</T>
-          <View style={{ flex: 1, height: 1, backgroundColor: c.line }} />
-        </Pressable>
-      ) : (
-        <View style={{ height: 1, backgroundColor: c.line, marginHorizontal: 20 }} />
-      )}
+      {mark && <Divider text={`Read till here · ${stamp(mark.at)}`} gold />}
+      {block.endOfPage ? <Divider text={`Page ${block.endOfPage}${done ? " · Read" : ""}`} gold={done} /> : !mark && <View style={{ height: 1, backgroundColor: c.line, marginHorizontal: 20 }} />}
     </View>
   );
 });
 
-function AyahBar({ v, onAyah }: { v: Verse; onAyah: (a: number) => void }) {
+function Divider({ text, gold }: { text: string; gold?: boolean }) {
+  const c = useColors();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 40, paddingHorizontal: 20 }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: gold ? c.gold : c.line }} />
+      <T v="small" c={gold ? "gold" : "muted"}>{text}</T>
+      <View style={{ flex: 1, height: 1, backgroundColor: gold ? c.gold : c.line }} />
+    </View>
+  );
+}
+
+function AyahBar({ v, onAyah, marked, onMark }: { v: Verse; onAyah: (a: number) => void; marked: boolean; onMark: (a: number) => void }) {
+  const c = useColors();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4, marginRight: -14 }}>
-      <T v="small" c="gold" style={{ fontFamily: "InterMedium" }}>{v.n}</T>
+      <T v="small" c="gold" style={{ fontFamily: "InterMedium", flex: 1 }}>{v.n}</T>
+      <IconButton name="bookmark" size={18} label={marked ? `Remove marker from ayah ${v.n}` : `Read till here, ayah ${v.n}`} color={marked ? c.gold : undefined} onPress={() => onMark(v.n)} />
       <IconButton name="play" size={18} label={`Play ayah ${v.n}`} onPress={() => onAyah(v.n)} />
     </View>
   );

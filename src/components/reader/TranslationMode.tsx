@@ -1,5 +1,7 @@
 import type { Ayah, AyahPlayData, SurahGroup } from "@/types/quran";
 import { toArabicNum } from "@/lib/utils";
+import type { Mark } from "@/data/reading";
+import { ReadMark } from "./ReadMark";
 import { SurahBanner } from "./SurahBanner";
 
 function SpeakerIcon({ size = 12 }: { size?: number }) {
@@ -31,6 +33,8 @@ interface TranslationModeProps {
   ayahPlayIdx: Map<number, number>;
   stopAudio: () => void;
   playAyahSequence: (startIdx: number, ayahDataList: AyahPlayData[]) => void;
+  mark?: Mark;
+  onMark: (ayah: number) => void;
 }
 
 export function TranslationMode({
@@ -41,6 +45,8 @@ export function TranslationMode({
   ayahPlayIdx,
   stopAudio,
   playAyahSequence,
+  mark,
+  onMark,
 }: TranslationModeProps) {
   return (
     <>
@@ -81,6 +87,7 @@ export function TranslationMode({
                       {translation}
                     </div>
                   )}
+                  <ReadMark ayah={ayah.numberInSurah} mark={mark} onMark={onMark} />
                 </div>
               );
             })}

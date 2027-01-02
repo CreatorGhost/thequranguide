@@ -80,11 +80,11 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
 
     // Juz
     for (const j of juzData) {
-      if (`juz ${j.number}`.includes(q) || `juz${j.number}`.includes(q) || String(j.number) === q) {
+      if (`juz ${j.number}`.includes(q) || `para ${j.number}`.includes(q) || `juz${j.number}`.includes(q) || String(j.number) === q) {
         const surahName = surahs.find((s) => s.number === j.startSurah)?.englishName || "";
         results.push({
           type: "juz",
-          label: `Juz ${j.number}`,
+          label: `Para ${j.number}`,
           sublabel: `Starts at ${surahName} ${j.startSurah}:${j.startAyah}`,
           to: { surah: j.startSurah, ayah: j.startAyah },
         });
@@ -208,7 +208,7 @@ export function SearchOverlay({ surahs, juzData, isOpen, onClose, onNavigate }: 
           <div style={{ padding: "16px 20px", color: "var(--text-muted)", fontSize: "14px", fontFamily: "var(--font-ui)" }}>
             <p>Type a surah name, number, juz, or page to navigate</p>
             <div className="flex gap-3 mt-2" style={{ fontSize: "14px" }}>
-              <span>e.g. &ldquo;Baqarah&rdquo; &middot; &ldquo;2&rdquo; &middot; &ldquo;Juz 30&rdquo; &middot; &ldquo;Page 50&rdquo;</span>
+              <span>e.g. &ldquo;Baqarah&rdquo; &middot; &ldquo;2&rdquo; &middot; &ldquo;Para 30&rdquo; &middot; &ldquo;Page 50&rdquo;</span>
             </div>
           </div>
         )}
